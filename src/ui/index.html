@@ -6,25 +6,22 @@
   <title>WireDrop</title>
   <style>
     :root {
-      --bg-outer: #000000;
+      --bg-outer: #0A0A0A;
       --surface: #121212;
       --elevated: #1A1A1A;
-      --elevated-hover: #242424;
+      --elevated-hover: #222222;
+      --circle-bg: #1E1E1E;
       --border: rgba(255, 255, 255, 0.07);
       --border-strong: rgba(255, 255, 255, 0.14);
       --accent: #1DB954;
-      --accent-hover: #1ed760;
-      --accent-soft: rgba(29, 185, 84, 0.14);
+      --accent-hover: #1ED760;
       --amber: #F59E0B;
-      --amber-soft: rgba(245, 158, 11, 0.14);
       --red: #EF4444;
-      --red-soft: rgba(239, 68, 68, 0.14);
       --text: #FFFFFF;
-      --muted: #A7A7A7;
-      --dim: #6B6B6B;
+      --muted: #8E8E93;
       --radius: 12px;
       --gap: 8px;
-      --font: "Segoe UI Variable", "Inter", system-ui, -apple-system, sans-serif;
+      --font: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
@@ -39,6 +36,8 @@
       background: var(--bg-outer);
       color: var(--text);
       font-family: var(--font);
+      font-size: 13px;
+      font-weight: 400;
       -webkit-font-smoothing: antialiased;
       user-select: none;
     }
@@ -48,11 +47,11 @@
     }
 
     /* ============================================================
-       3-ZONE SPOTIFY SHELL
+       3-ZONE DESKTOP SHELL
     ============================================================ */
     .app-shell {
       display: grid;
-      grid-template-rows: 1fr 76px;
+      grid-template-rows: 1fr 60px;
       gap: var(--gap);
       padding: var(--gap);
       height: 100vh;
@@ -98,21 +97,22 @@
       height: 28px;
       border-radius: 8px;
       background: var(--accent);
-      color: #000;
+      color: #000000;
       display: grid;
       place-items: center;
       flex-shrink: 0;
     }
 
     .brand-title {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.3px;
-      line-height: 1.1;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
     }
 
     .brand-host {
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -121,8 +121,8 @@
     }
 
     .status-dot {
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: var(--amber);
       flex-shrink: 0;
@@ -144,9 +144,9 @@
       border: none;
       color: var(--muted);
       font-family: inherit;
-      font-size: 13.5px;
-      font-weight: 600;
-      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 12px;
       border-radius: 8px;
       cursor: pointer;
       display: flex;
@@ -173,11 +173,11 @@
 
     .nav-badge {
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       padding: 1px 7px;
       border-radius: 999px;
       background: var(--accent);
-      color: #000;
+      color: #000000;
     }
 
     .sidebar-footer {
@@ -195,14 +195,14 @@
       background: var(--elevated);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 7px 10px;
+      padding: 6px 10px;
       display: flex;
       align-items: center;
       gap: 7px;
       cursor: pointer;
       color: var(--text);
       font-size: 11.5px;
-      font-weight: 600;
+      font-weight: 500;
       font-family: inherit;
       transition: background 150ms ease;
     }
@@ -214,8 +214,8 @@
     }
 
     .icon-btn {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--elevated);
@@ -258,7 +258,7 @@
 
     .stage-scroll::-webkit-scrollbar { width: 8px; }
     .stage-scroll::-webkit-scrollbar-thumb {
-      background: rgba(255,255,255,0.14);
+      background: rgba(255, 255, 255, 0.14);
       border-radius: 999px;
     }
 
@@ -267,18 +267,19 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .stage-title {
       margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.4px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
     }
 
     .stage-sub {
-      font-size: 13px;
+      font-size: 12px;
+      font-weight: 400;
       color: var(--muted);
       margin-top: 2px;
     }
@@ -287,45 +288,39 @@
     .pill-btn {
       font-family: inherit;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 500;
       border-radius: 999px;
       border: 1px solid var(--border-strong);
       background: var(--elevated);
       color: var(--text);
-      padding: 9px 18px;
+      padding: 8px 18px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 7px;
       text-decoration: none;
-      transition: background 150ms ease, transform 120ms ease, border-color 150ms ease;
+      transition: background 150ms ease, border-color 150ms ease;
     }
     .pill-btn:hover { background: var(--elevated-hover); }
-    .pill-btn:active { transform: scale(0.98); }
     .pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .pill-btn.primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #000;
+      color: #000000;
     }
     .pill-btn.primary:hover {
       background: var(--accent-hover);
       border-color: var(--accent-hover);
     }
 
-    .pill-btn.amber {
-      background: var(--amber-soft);
-      border-color: rgba(245, 158, 11, 0.35);
-      color: #FCD34D;
-    }
-
     .pill-btn.ghost {
       background: transparent;
       border-color: transparent;
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 500;
+      padding: 6px 12px;
     }
     .pill-btn.ghost:hover {
       background: var(--elevated);
@@ -338,7 +333,7 @@
     }
 
     /* ============================================================
-       TAB 1: AIRDROP RADAR & PEER DROP
+       TAB 1: DROP (CLEAN CIRCULAR AIRDROP RADAR)
     ============================================================ */
     .drop-stage {
       height: 100%;
@@ -346,8 +341,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      min-height: 460px;
-      padding: 8px 0 4px;
+      min-height: 440px;
+      padding: 6px 0 4px;
     }
 
     .drop-top-meta {
@@ -360,7 +355,7 @@
       width: 100%;
       max-width: 680px;
       flex: 1;
-      min-height: 290px;
+      min-height: 280px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -369,50 +364,51 @@
     .radar-ring {
       position: absolute;
       border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.05);
       pointer-events: none;
     }
-    .radar-ring.r1 { width: 140px; height: 140px; }
-    .radar-ring.r2 { width: 250px; height: 250px; }
-    .radar-ring.r3 { width: 370px; height: 370px; }
+    .radar-ring.r1 { width: 130px; height: 130px; }
+    .radar-ring.r2 { width: 240px; height: 240px; }
+    .radar-ring.r3 { width: 360px; height: 360px; }
 
     .radar-pulse {
       position: absolute;
-      width: 140px;
-      height: 140px;
+      width: 130px;
+      height: 130px;
       border-radius: 50%;
-      border: 1px solid rgba(29, 185, 84, 0.32);
+      border: 1px solid rgba(29, 185, 84, 0.25);
       pointer-events: none;
-      animation: radarPulse 3.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+      animation: radarPulse 3.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
     }
 
     @keyframes radarPulse {
-      0% { transform: scale(0.95); opacity: 0.7; }
-      100% { transform: scale(2.75); opacity: 0; }
+      0% { transform: scale(0.95); opacity: 0.6; }
+      100% { transform: scale(2.8); opacity: 0; }
     }
 
     .center-node {
-      width: 82px;
-      height: 82px;
-      border-radius: 50%;
-      background: var(--elevated);
-      border: 1px solid var(--border-strong);
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 4px;
+      gap: 6px;
       z-index: 2;
     }
 
-    .center-node-label {
-      font-size: 10.5px;
+    .center-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--circle-bg);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
       color: var(--muted);
-      font-weight: 600;
-      max-width: 68px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    }
+
+    .center-node-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
     }
 
     .peers-orbit {
@@ -420,106 +416,82 @@
       z-index: 3;
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      gap: 18px;
+      gap: 28px;
       width: 100%;
       padding: 12px 16px;
     }
 
-    .peer-avatar {
-      width: 148px;
-      background: var(--elevated);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 12px;
+    .peer-node {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       cursor: pointer;
-      transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
-    }
-
-    .peer-avatar:hover {
-      background: var(--elevated-hover);
-      transform: translateY(-2px);
-    }
-
-    .peer-avatar.selected {
-      border-color: var(--accent);
-      background: #1B2820;
-    }
-
-    .peer-avatar.drop-hover {
-      border-color: var(--accent);
-      background: rgba(29, 185, 84, 0.22);
-      transform: scale(1.03);
+      background: transparent;
+      border: none;
+      padding: 4px 8px;
+      width: 116px;
     }
 
     .peer-circle {
-      width: 48px;
-      height: 48px;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
-      background: #242424;
+      background: var(--circle-bg);
+      border: 2px solid transparent;
       display: grid;
       place-items: center;
       color: var(--text);
+      transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
     }
-    .peer-avatar.selected .peer-circle {
-      background: var(--accent);
-      color: #000;
+
+    .peer-node:hover .peer-circle {
+      background: #282828;
+    }
+
+    .peer-node.selected .peer-circle {
+      border-color: var(--accent);
+    }
+
+    .peer-node.drop-hover .peer-circle {
+      border-color: var(--accent);
+      transform: scale(1.06);
     }
 
     .peer-hostname {
       font-size: 13px;
-      font-weight: 700;
-      max-width: 128px;
+      font-weight: 600;
+      color: var(--text);
+      max-width: 112px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      text-align: center;
     }
 
-    .conn-tag {
+    .peer-link-type {
       font-size: 11px;
-      font-weight: 700;
-      padding: 2px 9px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .conn-tag.wired {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-    .conn-tag.wifi {
-      background: var(--amber-soft);
-      color: var(--amber);
+      font-weight: 400;
+      color: var(--muted);
+      line-height: 1;
     }
 
     .drop-actions {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       z-index: 3;
-    }
-
-    .drop-btn-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      justify-content: center;
     }
 
     .drop-overlay {
       position: absolute;
       inset: 12px;
       border-radius: 10px;
-      border: 2px dashed var(--accent);
-      background: rgba(18, 18, 18, 0.92);
+      border: 1.5px dashed var(--accent);
+      background: rgba(18, 18, 18, 0.94);
       display: none;
       flex-direction: column;
       align-items: center;
@@ -531,15 +503,15 @@
     .drop-overlay.active { display: flex; }
 
     /* ============================================================
-       TAB 2: QUEUE & HISTORY (SPOTIFY UP NEXT)
+       TAB 2: QUEUE & HISTORY
     ============================================================ */
     .section-label {
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 11.5px;
+      font-weight: 500;
       text-transform: uppercase;
-      letter-spacing: 0.7px;
+      letter-spacing: 0.04em;
       color: var(--muted);
-      margin: 18px 0 10px;
+      margin: 18px 0 8px;
     }
     .section-label:first-child { margin-top: 0; }
 
@@ -571,9 +543,9 @@
     }
 
     .track-index {
-      width: 22px;
+      width: 20px;
       text-align: center;
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--muted);
       flex-shrink: 0;
     }
@@ -581,15 +553,16 @@
     .track-info { min-width: 0; flex: 1; }
 
     .track-title {
-      font-size: 13.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .track-sub {
-      font-size: 12px;
+      font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -599,8 +572,21 @@
     .track-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 12px;
       flex-shrink: 0;
+    }
+
+    .inline-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     /* ============================================================
@@ -610,7 +596,7 @@
       background: var(--elevated);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 18px;
+      padding: 14px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -620,8 +606,8 @@
 
     .link-url {
       font-family: var(--mono);
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 500;
       color: var(--accent);
       word-break: break-all;
     }
@@ -637,11 +623,11 @@
     }
     .dropzone-box.dragover {
       border-color: var(--accent);
-      background: #1B2820;
+      background: #1B1B1B;
     }
 
     /* ============================================================
-       TAB 4: SETTINGS (SPOTIFY ROWS)
+       TAB 4: SETTINGS
     ============================================================ */
     .settings-group {
       background: var(--elevated);
@@ -655,18 +641,19 @@
       align-items: center;
       justify-content: space-between;
       gap: 18px;
-      padding: 15px 18px;
+      padding: 14px 18px;
       border-bottom: 1px solid var(--border);
     }
     .setting-row:last-child { border-bottom: none; }
 
     .setting-label {
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
     }
 
     .setting-desc {
-      font-size: 12px;
+      font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       margin-top: 2px;
     }
@@ -683,8 +670,9 @@
       color: var(--text);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      padding: 8px 11px;
+      padding: 7px 10px;
       font-size: 13px;
+      font-weight: 400;
       font-family: inherit;
       outline: none;
     }
@@ -693,11 +681,10 @@
     }
     .mono { font-family: var(--mono); }
 
-    /* Spotify-style toggle switch */
     .toggle-switch {
       position: relative;
-      width: 42px;
-      height: 24px;
+      width: 40px;
+      height: 22px;
       display: inline-block;
       cursor: pointer;
     }
@@ -712,11 +699,11 @@
     .toggle-slider::before {
       content: "";
       position: absolute;
-      width: 18px;
-      height: 18px;
+      width: 16px;
+      height: 16px;
       left: 3px;
       top: 3px;
-      background: #fff;
+      background: #FFFFFF;
       border-radius: 50%;
       transition: transform 150ms ease;
     }
@@ -728,44 +715,27 @@
     }
 
     /* ============================================================
-       ZONE 3: PINNED BOTTOM "NOW TRANSFERRING" DOCK (76px)
+       ZONE 3: PINNED BOTTOM DOCK (60px)
     ============================================================ */
     .bottom-dock {
-      height: 76px;
+      height: 60px;
       background: var(--surface);
       border-radius: var(--radius);
       border: 1px solid var(--border);
       padding: 0 18px;
       display: grid;
-      grid-template-columns: 1.1fr 1.6fr 1fr;
+      grid-template-columns: 1.1fr 1.6fr auto;
       align-items: center;
       gap: 16px;
     }
 
     .dock-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
       min-width: 0;
     }
 
-    .dock-art {
-      width: 44px;
-      height: 44px;
-      border-radius: 8px;
-      background: var(--elevated);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      color: var(--accent);
-      flex-shrink: 0;
-    }
-
-    .dock-meta { min-width: 0; }
-
     .dock-title {
-      font-size: 13.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -773,6 +743,7 @@
 
     .dock-sub {
       font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -787,20 +758,9 @@
       min-width: 0;
     }
 
-    .dock-stats {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--muted);
-      gap: 10px;
-    }
-    .dock-stats strong { color: var(--text); }
-
     .progress-bar {
       width: 100%;
-      height: 5px;
+      height: 4px;
       border-radius: 999px;
       background: #2A2A2A;
       overflow: hidden;
@@ -814,6 +774,16 @@
       transition: width 180ms linear;
     }
 
+    .dock-compact-stats {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
     .dock-right {
       display: flex;
       align-items: center;
@@ -822,7 +792,7 @@
     }
 
     /* ============================================================
-       MODALS & INCOMING SHEET
+       MODALS & INCOMING SHEET (ROOT Z-INDEX 300)
     ============================================================ */
     .modal-backdrop {
       position: fixed;
@@ -831,30 +801,28 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 100;
+      z-index: 300;
       padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
 
     .modal-card {
       width: 100%;
-      max-width: 460px;
+      max-width: 440px;
       background: var(--elevated);
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 20px 22px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
 
-    .modal-card.wide { max-width: 620px; max-height: 80vh; }
-
     .empty-msg {
-      padding: 24px 16px;
+      padding: 22px 16px;
       text-align: center;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12.5px;
       background: var(--elevated);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -862,20 +830,20 @@
 
     .toast {
       position: fixed;
-      bottom: 92px;
+      bottom: 74px;
       left: 50%;
       transform: translateX(-50%);
-      background: #242424;
+      background: #222222;
       color: var(--text);
       border: 1px solid var(--border-strong);
-      padding: 9px 18px;
+      padding: 8px 16px;
       border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 500;
       opacity: 0;
       pointer-events: none;
       transition: opacity 180ms ease;
-      z-index: 200;
+      z-index: 350;
     }
     .toast.show { opacity: 1; }
 
@@ -893,7 +861,7 @@
         <div class="brand-row">
           <div class="brand-left">
             <div class="brand-mark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
             </div>
             <div>
               <div class="brand-title">WireDrop</div>
@@ -906,14 +874,14 @@
         <nav class="nav-list">
           <button class="nav-btn active" data-tab="drop" onclick="switchTab('drop')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
               <span>Drop</span>
             </span>
           </button>
 
           <button class="nav-btn" data-tab="queue" onclick="switchTab('queue')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h12"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h12"/></svg>
               <span>Queue</span>
             </span>
             <span id="queueBadge" class="nav-badge hidden">0</span>
@@ -921,26 +889,26 @@
 
           <button class="nav-btn" data-tab="browser" onclick="switchTab('browser')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
               <span>Browser Link</span>
             </span>
           </button>
 
           <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span>Settings</span>
             </span>
           </button>
         </nav>
 
         <div class="sidebar-footer">
-          <button id="sidebarNetPill" class="net-pill" onclick="handleNetPillClick()" title="Click to check or configure Ethernet">
+          <button id="sidebarNetPill" class="net-pill" onclick="handleNetPillClick()" title="Click to fix firewall or open settings">
             <span id="sidebarPillDot" class="status-dot"></span>
             <span id="sidebarPillText">Detecting...</span>
           </button>
           <button class="icon-btn danger" onclick="shutdownApp()" title="Quit WireDrop">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
           </button>
         </div>
       </aside>
@@ -948,16 +916,16 @@
       <!-- ZONE 2: MAIN CONTENT STAGE -->
       <main id="mainStage" class="main-stage">
         <div id="dropOverlay" class="drop-overlay">
-          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#1DB954" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <div id="dropOverlayText" style="font-size:17px; font-weight:700;">Drop folders or files to send</div>
-          <div style="font-size:13px; color:var(--muted);">Streams directly over your Ethernet link</div>
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#1DB954" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div style="font-size:15px; font-weight:600;">Drop folders or files to send</div>
+          <div style="font-size:12px; color:var(--muted);">Streams directly over your Ethernet link</div>
         </div>
 
-        <!-- TAB 1: DROP (AIRDROP RADAR) -->
+        <!-- TAB 1: DROP -->
         <div id="tab-drop" class="stage-scroll">
           <div class="drop-stage">
             <div class="drop-top-meta">
-              <h1 class="stage-title" style="font-size:20px;">Drop to Nearby PC</h1>
+              <h1 class="stage-title">Drop to Nearby PC</h1>
               <div id="dropHintSub" class="stage-sub">Select a peer or drag folders anywhere onto this window</div>
             </div>
 
@@ -967,24 +935,21 @@
               <div class="radar-ring r3"></div>
               <div class="radar-pulse"></div>
 
-              <div style="display:flex; flex-direction:column; align-items:center; gap:20px; width:100%; z-index:2;">
-                <div id="radarPeers" class="peers-orbit">
-                  <div class="center-node" title="Your PC">
+              <div id="radarPeers" class="peers-orbit">
+                <div class="center-node">
+                  <div class="center-circle">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                    <span id="centerHostLabel" class="center-node-label">Searching...</span>
                   </div>
+                  <span id="centerHostLabel" class="center-node-label">Searching...</span>
                 </div>
               </div>
             </div>
 
             <div class="drop-actions">
-              <div class="drop-btn-row">
-                <button id="chooseFoldersBtn" class="pill-btn primary" onclick="pickFoldersNative()">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  Choose Folders
-                </button>
-                <button class="pill-btn" onclick="openMultiPickerModal()">Browse Drives</button>
-              </div>
+              <button id="chooseFoldersBtn" class="pill-btn primary" onclick="pickFoldersNative()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Choose Folders
+              </button>
               <button class="pill-btn ghost sm" onclick="openConnectIpModal()">+ Connect by IP</button>
             </div>
           </div>
@@ -997,10 +962,7 @@
               <h1 class="stage-title">Transfer Queue</h1>
               <div class="stage-sub">Folders stream sequentially on one persistent connection</div>
             </div>
-            <div style="display:flex; gap:8px;">
-              <button class="pill-btn primary sm" onclick="pickFoldersNative()">+ Add Folder</button>
-              <button class="pill-btn sm" onclick="openMultiPickerModal()">Browse</button>
-            </div>
+            <button class="pill-btn primary sm" onclick="pickFoldersNative()">+ Add Folders</button>
           </div>
 
           <div id="queueActiveSection" class="hidden">
@@ -1031,7 +993,7 @@
 
           <div class="link-hero">
             <div style="min-width:0;">
-              <div style="font-size:12px; color:var(--muted); margin-bottom:4px;">Open this address in any browser on the second PC</div>
+              <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px;">Open this address in any browser on the second PC</div>
               <div id="browserLinkUrl" class="link-url">Detecting link...</div>
             </div>
             <button id="copyLinkBtn" class="pill-btn primary sm" onclick="copyBrowserLink()">Copy Link</button>
@@ -1043,7 +1005,7 @@
           </div>
 
           <div class="stage-sub" style="margin-top:16px; padding:12px 14px; background:var(--elevated); border-radius:10px; border:1px solid var(--border);">
-            The second PC can also drag and drop folders directly into that browser page — uploaded files save straight into your Receive Destination Folder.
+            The second PC can also drag and drop folders directly into that browser page &mdash; uploaded files save straight into your Receive Destination Folder.
           </div>
         </div>
 
@@ -1063,7 +1025,7 @@
                 <div class="setting-desc">Where incoming folders and browser uploads are saved</div>
               </div>
               <div class="setting-control">
-                <input id="settingsRecvDir" type="text" class="mono" style="width:260px;" />
+                <input id="settingsRecvDir" type="text" class="mono" style="width:240px;" />
                 <button class="pill-btn sm" onclick="pickReceiveFolderNative()">Change</button>
                 <button class="pill-btn sm" onclick="saveReceiveDir()">Save</button>
                 <button class="pill-btn sm" onclick="openReceiveFolder()">Open</button>
@@ -1102,7 +1064,7 @@
                 <div class="setting-desc">Direct Ethernet is always prioritized automatically; override here if needed</div>
               </div>
               <div class="setting-control">
-                <select id="settingsIfaceSelect" style="min-width:250px;" onchange="selectInterfaceOverride()">
+                <select id="settingsIfaceSelect" style="min-width:240px;" onchange="selectInterfaceOverride()">
                   <option value="">Auto (Direct Ethernet First)</option>
                 </select>
                 <button class="pill-btn sm" onclick="refreshInterfaces(true)">Refresh</button>
@@ -1115,7 +1077,7 @@
                 <div id="settingsFwDesc" class="setting-desc">Checking readiness...</div>
               </div>
               <div class="setting-control">
-                <button id="settingsFixFwBtn" class="pill-btn amber sm" onclick="runAutoFix()">Fix Firewall</button>
+                <button id="settingsFixFwBtn" class="pill-btn sm" onclick="runAutoFix()">Fix Firewall</button>
               </div>
             </div>
           </div>
@@ -1123,36 +1085,25 @@
       </main>
     </div>
 
-    <!-- ZONE 3: PINNED BOTTOM "NOW TRANSFERRING" DOCK -->
+    <!-- ZONE 3: PINNED BOTTOM DOCK (60px) -->
     <footer class="bottom-dock">
       <div class="dock-left">
-        <div class="dock-art">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        </div>
-        <div class="dock-meta">
-          <div id="dockTitle" class="dock-title">Ready to drop</div>
-          <div id="dockSub" class="dock-sub">Direct Ethernet standby</div>
-        </div>
+        <div id="dockTitle" class="dock-title">Ready</div>
+        <div id="dockSub" class="dock-sub">...</div>
       </div>
 
-      <div class="dock-center">
-        <div class="dock-stats tabular">
-          <span id="dockData">0.00 / 0.00 GB</span>
-          <span id="dockSpeed"><strong>0.0 MB/s</strong></span>
-          <span id="dockFiles">0 / 0 files</span>
-          <span id="dockEta">ETA --</span>
-        </div>
+      <div id="dockCenter" class="dock-center hidden">
         <div class="progress-bar">
           <div id="dockProgressFill" class="progress-fill"></div>
         </div>
+        <div id="dockCompactStats" class="dock-compact-stats tabular"></div>
       </div>
 
       <div class="dock-right">
-        <button id="dockCancelBtn" class="pill-btn sm hidden" onclick="cancelActiveTransfer()">Cancel</button>
-        <button class="icon-btn" onclick="openReceiveFolder()" title="Open Receive Folder">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <button id="dockCancelBtn" class="pill-btn ghost sm hidden" onclick="cancelActiveTransfer()">Cancel</button>
+        <button id="dockOpenFolderBtn" class="icon-btn" onclick="openReceiveFolder()" title="Open Receive Folder">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         </button>
-        <span id="dockStatusTag" class="conn-tag wired tabular">Standby</span>
       </div>
     </footer>
   </div>
@@ -1166,14 +1117,14 @@
         <div class="stage-header">
           <div style="display:flex; align-items:center; gap:12px;">
             <div class="brand-mark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
             </div>
             <div>
-              <h1 class="stage-title" style="font-size:20px;">WireDrop</h1>
+              <h1 class="stage-title">WireDrop</h1>
               <div id="remoteSubtitle" class="stage-sub">Connected to host</div>
             </div>
           </div>
-          <span class="conn-tag wired">Browser Transfer</span>
+          <span class="inline-status"><span class="status-dot green"></span>Browser Transfer</span>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
@@ -1184,7 +1135,7 @@
             </div>
             <div id="remoteBrowseBox" class="hidden" style="margin-top:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span id="remoteBrowseTitle" style="font-size:13px; font-weight:600;"></span>
+                <span id="remoteBrowseTitle" style="font-size:13px; font-weight:500;"></span>
                 <button class="pill-btn sm" onclick="closeRemoteBrowser()">Close</button>
               </div>
               <div id="remoteBrowseList" class="row-list"></div>
@@ -1194,8 +1145,8 @@
           <section>
             <div class="section-label">Upload to Host</div>
             <div id="remoteDropzone" class="dropzone-box">
-              <div style="font-size:15px; font-weight:700; margin-bottom:6px;">Drag &amp; Drop Folders Here</div>
-              <div style="font-size:12.5px; color:var(--muted); margin-bottom:16px;">Preserves full subfolder tree and special filenames</div>
+              <div style="font-size:14px; font-weight:600; margin-bottom:6px;">Drag &amp; Drop Folders Here</div>
+              <div style="font-size:12px; color:var(--muted); margin-bottom:16px;">Preserves full subfolder tree and special filenames</div>
               <div style="display:flex; justify-content:center; gap:8px;">
                 <button class="pill-btn primary sm" type="button" onclick="document.getElementById('remoteFolderInput').click()">Choose Folder</button>
                 <button class="pill-btn sm" type="button" onclick="document.getElementById('remoteFileInput').click()">Choose Files</button>
@@ -1205,7 +1156,7 @@
             </div>
 
             <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
-              <span style="font-size:12px; color:var(--muted);">Destination: <strong id="remoteRecvName" style="color:var(--text);">WireDrop</strong></span>
+              <span style="font-size:12px; color:var(--muted);">Destination: <span id="remoteRecvName" style="color:var(--text); font-weight:500;">WireDrop</span></span>
               <select id="remoteConflictSelect">
                 <option value="skip_identical">Skip identical size</option>
                 <option value="overwrite">Overwrite existing</option>
@@ -1214,16 +1165,11 @@
 
             <div id="remoteUploadBox" class="hidden" style="margin-top:14px; padding:14px; background:var(--elevated); border-radius:10px; border:1px solid var(--border);">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong id="ruTitle" style="font-size:13.5px;">Uploading...</strong>
-                <span id="ruPct" class="conn-tag wired tabular">0%</span>
+                <span id="ruTitle" style="font-size:13px; font-weight:500;">Uploading...</span>
+                <span id="ruPct" class="tabular" style="font-size:12px; color:var(--accent); font-weight:500;">0%</span>
               </div>
               <div class="progress-bar" style="margin-bottom:8px;"><div id="ruFill" class="progress-fill"></div></div>
-              <div class="dock-stats tabular">
-                <span id="ruBytes">0 / 0 MB</span>
-                <span id="ruSpeed"><strong>0.0 MB/s</strong></span>
-                <span id="ruFiles">0 / 0 files</span>
-                <span id="ruEta">--</span>
-              </div>
+              <div id="ruStatsLine" class="dock-compact-stats tabular"></div>
               <div id="ruCurrent" class="track-sub mono" style="margin-top:6px;"></div>
             </div>
           </section>
@@ -1233,13 +1179,12 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- MODALS                                                    -->
+  <!-- MODALS (ROOT Z-INDEX 300 ABOVE EVERY TAB)                 -->
   <!-- ========================================================= -->
-  <!-- Connect by IP Modal -->
   <div id="connectIpModal" class="modal-backdrop">
     <div class="modal-card">
-      <div style="font-size:16px; font-weight:700;">Connect by IP Address</div>
-      <div style="font-size:13px; color:var(--muted);">Enter the direct Ethernet or LAN IP of the receiving PC running WireDrop.</div>
+      <div style="font-size:15px; font-weight:600;">Connect by IP Address</div>
+      <div style="font-size:12.5px; color:var(--muted);">Enter the direct Ethernet or LAN IP of the receiving PC running WireDrop.</div>
       <input id="manualIpField" type="text" class="mono" placeholder="169.254.12.34" onkeydown="if(event.key==='Enter') submitManualIp()" />
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button class="pill-btn sm" onclick="closeConnectIpModal()">Cancel</button>
@@ -1248,45 +1193,21 @@
     </div>
   </div>
 
-  <!-- Incoming Transfer Sheet -->
   <div id="incomingModal" class="modal-backdrop">
     <div class="modal-card">
       <div style="display:flex; align-items:center; gap:12px;">
-        <div class="dock-art" style="border-radius:50%;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+        <div class="center-circle" style="width:42px; height:42px; flex-shrink:0; color:var(--accent);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
         </div>
         <div>
-          <div style="font-size:16px; font-weight:700;">Incoming Drop</div>
-          <div id="incomingSub" style="font-size:13px; color:var(--muted);">...</div>
+          <div style="font-size:15px; font-weight:600;">Incoming Drop</div>
+          <div id="incomingSub" style="font-size:12.5px; color:var(--muted);">...</div>
         </div>
       </div>
-      <div id="incomingDetails" class="tabular" style="padding:12px 14px; background:var(--surface); border-radius:10px; border:1px solid var(--border); font-size:13.5px;"></div>
+      <div id="incomingDetails" class="tabular" style="padding:11px 13px; background:var(--surface); border-radius:10px; border:1px solid var(--border); font-size:13px; font-weight:500;"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button class="pill-btn sm" onclick="respondCurrentIncoming(false)">Decline</button>
         <button class="pill-btn primary sm" onclick="respondCurrentIncoming(true)">Accept</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- In-App Multi-Folder Picker Modal -->
-  <div id="fsModal" class="modal-backdrop">
-    <div class="modal-card wide">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:16px; font-weight:700;">Select Folders to Send</span>
-        <button class="pill-btn sm" onclick="closeMultiPickerModal()">Close</button>
-      </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button class="pill-btn sm" onclick="browseFs('')">Drives</button>
-        <button id="fsUpBtn" class="pill-btn sm" onclick="browseFsParent()">Up</button>
-        <input id="fsPathBox" type="text" class="mono" style="flex:1;" readonly />
-      </div>
-      <div id="fsEntries" class="row-list" style="overflow-y:auto; max-height:300px;"></div>
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span id="fsSelectedCount" style="font-size:12px; color:var(--muted);">0 selected</span>
-        <div style="display:flex; gap:8px;">
-          <button class="pill-btn sm" onclick="closeMultiPickerModal()">Cancel</button>
-          <button class="pill-btn primary sm" onclick="confirmMultiPicker()">Send Selected</button>
-        </div>
       </div>
     </div>
   </div>
@@ -1307,10 +1228,7 @@
     let lastSharesSig = '';
     let lastIfacesSig = '';
     let activeIncomingId = null;
-
-    let fsCurrentPath = '';
-    let fsParentPath = null;
-    let fsSelectedPaths = new Set();
+    let chimedIncomingIds = new Set();
 
     function escapeHtml(s) {
       if (s === null || s === undefined) return '';
@@ -1330,14 +1248,19 @@
       return (b / 1073741824).toFixed(2) + ' GB';
     }
 
-    function fmtEta(secs) {
-      if (secs === null || secs === undefined) return 'ETA --';
+    function fmtEtaShort(secs) {
+      if (secs === null || secs === undefined) return '';
       const s = Math.max(0, Math.round(secs));
       const h = Math.floor(s / 3600);
       const m = Math.floor((s % 3600) / 60);
       const r = s % 60;
-      if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
-      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      if (h > 0) return `${h}h ${m}m left`;
+      if (m > 0) return `${m}m ${r}s left`;
+      return `${r}s left`;
+    }
+
+    function stripIpSuffix(label) {
+      return String(label || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(label || '');
     }
 
     function showToast(msg) {
@@ -1346,6 +1269,28 @@
       el.classList.add('show');
       clearTimeout(el._t);
       el._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function playIncomingChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [[587.33, 0, 0.14], [880.0, 0.11, 0.22]].forEach(([freq, offset, dur]) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          gain.gain.setValueAtTime(0.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + dur + 0.02);
+        });
+      } catch {}
     }
 
     async function apiJson(url, opts = {}) {
@@ -1393,6 +1338,7 @@
       const snap = await apiJson('/api/state');
       applyTelemetry(snap);
       startSse();
+      setInterval(pollIncomingFallback, 1500);
     }
 
     function startSse() {
@@ -1403,36 +1349,44 @@
       };
     }
 
+    async function pollIncomingFallback() {
+      try {
+        const pending = await apiJson('/api/incoming');
+        renderIncomingSheet(pending || []);
+      } catch {}
+    }
+
     function applyTelemetry(snap) {
       latestState = snap;
       const net = snap.network;
 
-      // Sidebar network indicator
       document.getElementById('sidebarDot').className = `status-dot ${net.status_level}`;
       document.getElementById('sidebarPillDot').className = `status-dot ${net.status_level}`;
       document.getElementById('sidebarPillText').textContent = net.status_label;
 
-      // Queue badge
       const qCount = (snap.active_transfers?.length || 0) + (snap.queue?.length || 0);
       const qBadge = document.getElementById('queueBadge');
       qBadge.textContent = qCount;
       qBadge.classList.toggle('hidden', qCount === 0);
 
-      // Browser Link URL
       document.getElementById('browserLinkUrl').textContent = net.mode_a_url || 'Waiting for network interface...';
 
-      // Settings fields
       document.getElementById('settingsAutoAccept').checked = !!snap.auto_accept;
       const recvInput = document.getElementById('settingsRecvDir');
       if (!recvDirDirty && document.activeElement !== recvInput) {
         recvInput.value = snap.receive_dir || '';
       }
-      document.getElementById('settingsFwDesc').textContent = net.ready
-        ? `Ready (${net.selected_interface || 'Ethernet'} • Private • Firewall Open)`
-        : net.wifi_only
-          ? 'Only Wi-Fi is active. Plug in an Ethernet cable for full wired speed.'
-          : 'Firewall rules or Public network profile may block incoming drops.';
-      document.getElementById('settingsFixFwBtn').classList.toggle('hidden', !!net.ready && !net.wifi_only);
+
+      if (net.discovery_error) {
+        document.getElementById('settingsFwDesc').textContent = net.discovery_error;
+      } else {
+        document.getElementById('settingsFwDesc').textContent = net.ready
+          ? `Ready (${net.selected_interface || 'Ethernet'} \u2022 Private \u2022 Firewall Open)`
+          : net.wifi_only
+            ? 'Only Wi-Fi is active. Plug in an Ethernet cable for full wired speed.'
+            : 'Firewall rules or Public network profile may block incoming drops.';
+      }
+      document.getElementById('settingsFixFwBtn').classList.toggle('hidden', !!net.ready && !net.wifi_only && !net.discovery_error);
 
       renderInterfacesDropdown(net);
       renderRadarPeers(snap.peers || []);
@@ -1452,7 +1406,7 @@
       let opts = '<option value="">Auto (Direct Ethernet First)</option>';
       for (const iface of ifaces) {
         const selected = net.preferred_ip === iface.ip ? 'selected' : '';
-        opts += `<option value="${escapeHtml(iface.ip)}" ${selected}>${escapeHtml(iface.interface_type)} — ${escapeHtml(iface.ip)} (${escapeHtml(iface.name)})</option>`;
+        opts += `<option value="${escapeHtml(iface.ip)}" ${selected}>${escapeHtml(iface.interface_type)} &mdash; ${escapeHtml(iface.ip)} (${escapeHtml(iface.name)})</option>`;
       }
       sel.innerHTML = opts;
     }
@@ -1461,8 +1415,7 @@
       const sig = JSON.stringify(peers.map(p => [p.instance_id, p.hostname, p.ip, p.is_apipa, p.manual]));
       const container = document.getElementById('radarPeers');
       if (sig === lastPeersSig) {
-        // Update selection highlight without rebuilding DOM
-        container.querySelectorAll('.peer-avatar').forEach(card => {
+        container.querySelectorAll('.peer-node').forEach(card => {
           card.classList.toggle('selected', card.dataset.peerId === selectedPeerId);
         });
         return;
@@ -1472,8 +1425,10 @@
       if (!peers.length) {
         selectedPeerId = null;
         container.innerHTML = `
-          <div class="center-node" title="Your PC">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <div class="center-node">
+            <div class="center-circle">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
             <span class="center-node-label">${escapeHtml(appInfo.hostname)}</span>
           </div>
         `;
@@ -1488,25 +1443,24 @@
 
       container.innerHTML = peers.map(p => {
         const sel = p.instance_id === selectedPeerId ? 'selected' : '';
-        const tagClass = p.is_apipa ? 'wired' : 'wifi';
-        const tagText = p.is_apipa ? 'Wired' : 'Wi-Fi';
+        const linkLabel = p.is_apipa ? 'Wired' : 'Wi-Fi';
         return `
-          <div class="peer-avatar ${sel}" data-peer-id="${escapeHtml(p.instance_id)}"
-               onclick="selectPeer('${escapeHtml(p.instance_id)}')"
-               ondblclick="selectPeer('${escapeHtml(p.instance_id)}'); pickFoldersNative();">
+          <button type="button" class="peer-node ${sel}" data-peer-id="${escapeHtml(p.instance_id)}"
+                  onclick="selectPeer('${escapeHtml(p.instance_id)}')"
+                  ondblclick="selectPeer('${escapeHtml(p.instance_id)}'); pickFoldersNative();">
             <div class="peer-circle">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             </div>
             <div class="peer-hostname">${escapeHtml(p.hostname)}</div>
-            <span class="conn-tag ${tagClass}">${tagText}</span>
-          </div>
+            <div class="peer-link-type">${linkLabel}</div>
+          </button>
         `;
       }).join('');
     }
 
     function selectPeer(id) {
       selectedPeerId = id;
-      document.querySelectorAll('.peer-avatar').forEach(card => {
+      document.querySelectorAll('.peer-node').forEach(card => {
         card.classList.toggle('selected', card.dataset.peerId === id);
       });
     }
@@ -1520,16 +1474,15 @@
         activeList.innerHTML = active.map(t => `
           <div class="track-row">
             <div class="track-left">
-              <div class="track-index" style="color:var(--accent);">&#9654;</div>
+              <div class="track-index"><span class="status-dot green" style="display:inline-block;"></span></div>
               <div class="track-info">
                 <div class="track-title">${escapeHtml(t.folder_name)}</div>
-                <div class="track-sub">${escapeHtml(t.peer_label)} • ${escapeHtml(t.current_file || t.phase)}</div>
+                <div class="track-sub">${escapeHtml(stripIpSuffix(t.peer_label))} &middot; ${escapeHtml(t.current_file || t.phase)}</div>
               </div>
             </div>
             <div class="track-right tabular">
-              <span class="conn-tag wired">${(t.speed_mbps || 0).toFixed(1)} MB/s</span>
-              <span style="font-size:12px; color:var(--muted);">${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}</span>
-              <button class="pill-btn sm" onclick="cancelActiveTransfer('${escapeHtml(t.transfer_id)}')">Cancel</button>
+              <span class="inline-status">${(t.speed_mbps || 0).toFixed(1)} MB/s &middot; ${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}</span>
+              <button class="pill-btn ghost sm" onclick="cancelActiveTransfer('${escapeHtml(t.transfer_id)}')">Cancel</button>
             </div>
           </div>
         `).join('');
@@ -1549,7 +1502,7 @@
                 <div class="track-index tabular">${idx + 1}</div>
                 <div class="track-info">
                   <div class="track-title">${escapeHtml(item.folder_name)}</div>
-                  <div class="track-sub">${escapeHtml(item.peer_label)} • ${item.total_files.toLocaleString()} files • ${fmtBytes(item.total_bytes)}</div>
+                  <div class="track-sub">${escapeHtml(stripIpSuffix(item.peer_label))} &middot; ${item.total_files.toLocaleString()} files &middot; ${fmtBytes(item.total_bytes)}</div>
                 </div>
               </div>
               <div class="track-right">
@@ -1572,19 +1525,24 @@
         if (recent.length) {
           recList.innerHTML = recent.slice(0, 12).map(t => {
             const ok = t.phase === 'completed';
-            const badgeCls = ok ? 'wired' : 'wifi';
-            const statusText = ok ? `${(t.speed_mbps || 0).toFixed(1)} MB/s` : (t.error || t.phase);
+            const dotCls = ok ? 'green' : (t.phase === 'waiting_accept' ? 'amber' : 'red');
+            const statusText = ok
+              ? `${(t.speed_mbps || 0).toFixed(1)} MB/s`
+              : (t.error || t.phase);
             return `
               <div class="track-row">
                 <div class="track-left">
-                  <div class="track-index">${ok ? '&#10003;' : '!'}</div>
+                  <div class="track-index"><span class="status-dot ${dotCls}" style="display:inline-block;"></span></div>
                   <div class="track-info">
                     <div class="track-title">${escapeHtml(t.folder_name)}</div>
-                    <div class="track-sub">${escapeHtml(t.peer_label)} • ${fmtBytes(t.bytes_transferred)} • ${(t.files_completed || 0).toLocaleString()} files${t.files_skipped ? ` (${t.files_skipped.toLocaleString()} skipped)` : ''}</div>
+                    <div class="track-sub">${escapeHtml(stripIpSuffix(t.peer_label))} &middot; ${fmtBytes(t.bytes_transferred)} &middot; ${(t.files_completed || 0).toLocaleString()} files${t.files_skipped ? ` (${t.files_skipped.toLocaleString()} skipped)` : ''}</div>
                   </div>
                 </div>
                 <div class="track-right">
-                  <span class="conn-tag ${badgeCls} tabular">${escapeHtml(statusText)}</span>
+                  <span class="inline-status tabular" title="${escapeHtml(statusText)}">
+                    <span class="status-dot ${dotCls}"></span>
+                    <span>${escapeHtml(statusText)}</span>
+                  </span>
                   <button class="pill-btn sm" onclick="openReceiveFolder('${escapeHtml(t.folder_name)}')">Open Folder</button>
                 </div>
               </div>
@@ -1605,13 +1563,13 @@
         return;
       }
       el.innerHTML = shares.map(s => {
-        const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files • ${fmtBytes(s.total_bytes)}`;
+        const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files \u2022 ${fmtBytes(s.total_bytes)}`;
         return `
           <div class="track-row">
             <div class="track-left">
               <div class="track-info">
                 <div class="track-title">${escapeHtml(s.name)}</div>
-                <div class="track-sub mono">${escapeHtml(s.path)} • ${escapeHtml(meta)}</div>
+                <div class="track-sub mono">${escapeHtml(s.path)} &middot; ${escapeHtml(meta)}</div>
               </div>
             </div>
             <div class="track-right">
@@ -1624,50 +1582,42 @@
 
     function renderBottomDock(snap) {
       const active = (snap.active_transfers || [])[0];
-      const net = snap.network;
-      const tag = document.getElementById('dockStatusTag');
+      const dockCenter = document.getElementById('dockCenter');
       const cancelBtn = document.getElementById('dockCancelBtn');
+      const openBtn = document.getElementById('dockOpenFolderBtn');
 
       if (!active) {
-        document.getElementById('dockTitle').textContent = 'Ready to drop';
-        document.getElementById('dockSub').textContent = net.is_apipa
-          ? 'Direct Ethernet standby'
-          : (net.wifi_only ? 'Wi-Fi fallback standby' : 'Wired standby');
-        document.getElementById('dockData').textContent = '0.00 / 0.00 GB';
-        document.getElementById('dockSpeed').innerHTML = '<strong>0.0 MB/s</strong>';
-        document.getElementById('dockFiles').textContent = '0 / 0 files';
-        document.getElementById('dockEta').textContent = 'ETA --';
-        document.getElementById('dockProgressFill').style.width = '0%';
+        document.getElementById('dockTitle').textContent = 'Ready';
+        document.getElementById('dockSub').textContent = snap.receive_dir || '';
+        dockCenter.classList.add('hidden');
         cancelBtn.classList.add('hidden');
-        tag.className = `conn-tag ${net.is_apipa ? 'wired' : 'wifi'}`;
-        tag.textContent = net.is_apipa ? 'Wired' : (net.wifi_only ? 'Wi-Fi' : 'Standby');
+        openBtn.classList.remove('hidden');
         return;
       }
+
+      dockCenter.classList.remove('hidden');
+      cancelBtn.classList.remove('hidden');
+      openBtn.classList.add('hidden');
 
       const total = active.total_bytes || 0;
       const done = active.bytes_transferred || 0;
       const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
 
-      document.getElementById('dockTitle').textContent = active.current_file
-        ? `${active.folder_name} — ${active.current_file}`
-        : active.folder_name;
+      const peerName = stripIpSuffix(active.peer_label);
+      document.getElementById('dockTitle').textContent = active.folder_name;
       document.getElementById('dockSub').textContent =
         active.direction === 'send' || active.direction === 'mode_a_download'
-          ? `To ${active.peer_label}`
-          : `From ${active.peer_label}`;
-      document.getElementById('dockData').textContent =
-        total > 0 ? `${fmtBytes(done)} / ${fmtBytes(total)}` : fmtBytes(done);
-      document.getElementById('dockSpeed').innerHTML = `<strong>${(active.speed_mbps || 0).toFixed(1)} MB/s</strong>`;
-      document.getElementById('dockFiles').textContent =
-        active.total_files > 0
-          ? `${(active.files_completed || 0).toLocaleString()} / ${active.total_files.toLocaleString()} files`
-          : `${(active.files_completed || 0).toLocaleString()} files`;
-      document.getElementById('dockEta').textContent = fmtEta(active.eta_seconds);
+          ? `To ${peerName}`
+          : `From ${peerName}`;
+
       document.getElementById('dockProgressFill').style.width = pct.toFixed(1) + '%';
 
-      cancelBtn.classList.remove('hidden');
-      tag.className = 'conn-tag wired';
-      tag.textContent = total > 0 ? `${pct.toFixed(0)}%` : 'Active';
+      const sizePart = total > 0 ? `${fmtBytes(done)} / ${fmtBytes(total)}` : fmtBytes(done);
+      const speedPart = `${(active.speed_mbps || 0).toFixed(1)} MB/s`;
+      const etaPart = fmtEtaShort(active.eta_seconds);
+      const parts = [sizePart, speedPart];
+      if (etaPart) parts.push(etaPart);
+      document.getElementById('dockCompactStats').textContent = parts.join(' \u00B7 ');
     }
 
     function renderIncomingSheet(pending) {
@@ -1675,25 +1625,34 @@
       if (!pending.length) {
         activeIncomingId = null;
         modal.classList.remove('open');
+        if (document.title !== 'WireDrop') document.title = 'WireDrop';
         return;
       }
       const p = pending[0];
       activeIncomingId = p.transfer_id;
+      document.title = '[Incoming] WireDrop';
+      if (!chimedIncomingIds.has(p.transfer_id)) {
+        chimedIncomingIds.add(p.transfer_id);
+        playIncomingChime();
+      }
       document.getElementById('incomingSub').textContent =
-        `${p.sender_hostname} (${p.sender_ip}) wants to send you a folder`;
+        `${p.sender_hostname} wants to send you a folder`;
       document.getElementById('incomingDetails').textContent =
-        `"${p.folder_name}" • ${fmtBytes(p.total_bytes)} • ${p.total_files.toLocaleString()} files`;
+        `"${p.folder_name}" \u2022 ${fmtBytes(p.total_bytes)} \u2022 ${p.total_files.toLocaleString()} files`;
       modal.classList.add('open');
     }
 
     async function respondCurrentIncoming(accept) {
       if (!activeIncomingId) return;
+      const tid = activeIncomingId;
       try {
         await apiJson('/api/transfer/respond', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ transfer_id: activeIncomingId, accept })
+          body: JSON.stringify({ transfer_id: tid, accept })
         });
+        document.getElementById('incomingModal').classList.remove('open');
+        document.title = 'WireDrop';
       } catch (e) {
         showToast(e.message);
       }
@@ -1757,9 +1716,9 @@
         return;
       }
       try {
-        const res = await apiJson('/api/pick-folder?title=Select%20Folder%20to%20Send', { method: 'POST' });
-        if (res.cancelled || !res.path) return;
-        await queueFolders([res.path]);
+        const res = await apiJson('/api/pick-folders?title=Select%20Folders%20to%20Send', { method: 'POST' });
+        if (res.cancelled || !res.paths || !res.paths.length) return;
+        await queueFolders(res.paths);
       } catch (e) {
         showToast(e.message);
       }
@@ -1918,75 +1877,7 @@
       }
     }
 
-    // In-App Multi-Folder Picker
-    async function openMultiPickerModal() {
-      if (!selectedPeerId) {
-        showToast('Select or connect a peer first');
-        return;
-      }
-      fsSelectedPaths.clear();
-      updateFsCount();
-      document.getElementById('fsModal').classList.add('open');
-      await browseFs('');
-    }
-    function closeMultiPickerModal() {
-      document.getElementById('fsModal').classList.remove('open');
-    }
-    function updateFsCount() {
-      document.getElementById('fsSelectedCount').textContent = `${fsSelectedPaths.size} selected`;
-    }
-    async function browseFs(path) {
-      try {
-        const data = await apiJson(`/api/fs/list?path=${encodeURIComponent(path)}`);
-        fsCurrentPath = data.current_path || '';
-        fsParentPath = data.parent_path || null;
-        document.getElementById('fsPathBox').value = fsCurrentPath || 'Computer Drives';
-        document.getElementById('fsUpBtn').disabled = !fsCurrentPath;
-        const list = document.getElementById('fsEntries');
-        if (!data.entries.length) {
-          list.innerHTML = '<div class="empty-msg">No subfolders here.</div>';
-          return;
-        }
-        list.innerHTML = data.entries.map(e => {
-          const checked = fsSelectedPaths.has(e.path) ? 'checked' : '';
-          const pathArg = JSON.stringify(e.path).replace(/"/g, '&quot;');
-          return `
-            <div class="track-row" style="cursor:pointer;" ondblclick="browseFs(${pathArg})">
-              <div class="track-left" onclick="browseFs(${pathArg})">
-                <div class="track-info"><div class="track-title">${escapeHtml(e.name)}</div></div>
-              </div>
-              <div class="track-right">
-                <input type="checkbox" ${checked} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;"
-                       onchange="toggleFsPath(${pathArg}, this.checked)" />
-              </div>
-            </div>
-          `;
-        }).join('');
-      } catch (e) {
-        showToast(e.message);
-      }
-    }
-    function browseFsParent() {
-      if (fsParentPath) browseFs(fsParentPath);
-      else browseFs('');
-    }
-    function toggleFsPath(path, checked) {
-      if (checked) fsSelectedPaths.add(path);
-      else fsSelectedPaths.delete(path);
-      updateFsCount();
-    }
-    async function confirmMultiPicker() {
-      const list = Array.from(fsSelectedPaths);
-      if (!list.length && fsCurrentPath) list.push(fsCurrentPath);
-      if (!list.length) {
-        showToast('Select at least one folder');
-        return;
-      }
-      closeMultiPickerModal();
-      await queueFolders(list);
-    }
-
-    // Desktop Stage Drag & Drop (Direct Explorer Drop onto Window / Peer Avatar)
+    // Desktop Stage Drag & Drop
     function setupDesktopDragDrop() {
       const stage = document.getElementById('mainStage');
       const overlay = document.getElementById('dropOverlay');
@@ -2001,8 +1892,8 @@
       });
       stage.addEventListener('dragover', (e) => {
         e.preventDefault();
-        const card = e.target.closest('.peer-avatar');
-        document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+        const card = e.target.closest('.peer-node');
+        document.querySelectorAll('.peer-node.drop-hover').forEach(el => el.classList.remove('drop-hover'));
         if (card) {
           card.classList.add('drop-hover');
           selectPeer(card.dataset.peerId);
@@ -2012,14 +1903,14 @@
         dragDepth = Math.max(0, dragDepth - 1);
         if (dragDepth === 0) {
           overlay.classList.remove('active');
-          document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+          document.querySelectorAll('.peer-node.drop-hover').forEach(el => el.classList.remove('drop-hover'));
         }
       });
       stage.addEventListener('drop', async (e) => {
         e.preventDefault();
         dragDepth = 0;
         overlay.classList.remove('active');
-        document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+        document.querySelectorAll('.peer-node.drop-hover').forEach(el => el.classList.remove('drop-hover'));
         if (currentTab !== 'drop') return;
         if (!selectedPeerId) {
           showToast('Connect or select a peer first');
@@ -2068,7 +1959,7 @@
       try {
         await apiJson('/api/shutdown', { method: 'POST' });
         if (sseSource) sseSource.close();
-        document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#A7A7A7;font-size:14px;">WireDrop closed.</div>';
+        document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#8E8E93;font-size:13px;">WireDrop closed.</div>';
         setTimeout(() => window.close(), 250);
       } catch (e) {
         showToast(e.message);
@@ -2132,7 +2023,7 @@
           return;
         }
         el.innerHTML = shares.map(s => {
-          const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files • ${fmtBytes(s.total_bytes)}`;
+          const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files \u2022 ${fmtBytes(s.total_bytes)}`;
           return `
             <div class="track-row">
               <div class="track-left">
@@ -2287,14 +2178,13 @@
             const sec = Math.max(0.05, (performance.now() - t0) / 1000);
             const mbps = (approx / sec) / 1048576;
             const pct = totalBytes > 0 ? Math.min(100, (approx / totalBytes) * 100) : 100;
-            const eta = mbps > 0.01 ? ((totalBytes - approx) / (mbps * 1048576)) : null;
+            const eta = mbps > 0.01 ? fmtEtaShort((totalBytes - approx) / (mbps * 1048576)) : '';
 
             document.getElementById('ruFill').style.width = pct.toFixed(1) + '%';
             document.getElementById('ruPct').textContent = pct.toFixed(0) + '%';
-            document.getElementById('ruSpeed').innerHTML = `<strong>${mbps.toFixed(1)} MB/s</strong>`;
-            document.getElementById('ruBytes').textContent = `${fmtBytes(approx)} / ${fmtBytes(totalBytes)}`;
-            document.getElementById('ruFiles').textContent = `${doneFiles.toLocaleString()} / ${totalFiles.toLocaleString()} files`;
-            document.getElementById('ruEta').textContent = fmtEta(eta);
+            const parts = [`${fmtBytes(approx)} / ${fmtBytes(totalBytes)}`, `${mbps.toFixed(1)} MB/s`];
+            if (eta) parts.push(eta);
+            document.getElementById('ruStatsLine').textContent = parts.join(' \u00B7 ');
           });
 
           doneBytes += bBytes;
@@ -2302,7 +2192,7 @@
         }
         document.getElementById('ruFill').style.width = '100%';
         document.getElementById('ruPct').textContent = 'Done';
-        document.getElementById('ruFiles').textContent = `${totalFiles.toLocaleString()} / ${totalFiles.toLocaleString()} files`;
+        document.getElementById('ruStatsLine').textContent = `${fmtBytes(totalBytes)} \u00B7 ${totalFiles.toLocaleString()} files`;
         document.getElementById('ruCurrent').textContent = 'Saved to host';
         showToast(`Uploaded ${totalFiles.toLocaleString()} files`);
       } catch (e) {

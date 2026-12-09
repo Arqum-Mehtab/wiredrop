@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{oneshot, watch, Mutex, Notify, RwLock};
@@ -120,6 +120,7 @@ pub struct NetworkStatus {
     pub ready: bool,
     pub status_level: String,
     pub status_label: String,
+    pub discovery_error: Option<String>,
     pub interfaces: Vec<NetworkInterfaceInfo>,
 }
 
@@ -138,6 +139,7 @@ impl Default for NetworkStatus {
             ready: false,
             status_level: "amber".to_string(),
             status_label: "Detecting network adapters...".to_string(),
+            discovery_error: None,
             interfaces: Vec::new(),
         }
     }
@@ -460,6 +462,9 @@ pub struct AppState {
     pub queue_notify: Notify,
     pub active_transfers: RwLock<HashMap<String, Arc<ActiveTransferState>>>,
     pub recent_transfers: RwLock<Vec<TransferProgress>>,
+    pub discovery_error: RwLock<Option<String>>,
+    pub sse_clients: AtomicUsize,
+    pub ever_had_ui_client: AtomicBool,
     pub mode_a_rebind_tx: watch::Sender<String>,
     pub shutdown_tx: watch::Sender<bool>,
 }
@@ -487,6 +492,9 @@ impl AppState {
             queue_notify: Notify::new(),
             active_transfers: RwLock::new(HashMap::new()),
             recent_transfers: RwLock::new(Vec::new()),
+            discovery_error: RwLock::new(None),
+            sse_clients: AtomicUsize::new(0),
+            ever_had_ui_client: AtomicBool::new(false),
             mode_a_rebind_tx,
             shutdown_tx,
         })

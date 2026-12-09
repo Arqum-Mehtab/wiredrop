@@ -1,9 +1,11 @@
+use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::net::TcpListener;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 use wiredrop::network::{refresh_network_status, run_discovery_service};
 use wiredrop::protocol::{default_receive_dir, AppState, SharedFolder};
 use wiredrop::transfer::{
@@ -129,6 +131,59 @@ fn launch_app_window(url: &str) {
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
+#[derive(Serialize, Deserialize)]
+struct InstanceLock {
+    pid: u32,
+    port: u16,
+}
+
+fn instance_lock_path() -> PathBuf {
+    std::env::temp_dir().join("wiredrop-instance.json")
+}
+
+async fn probe_existing_instance(port: u16) -> bool {
+    if port == 0 {
+        return false;
+    }
+    let fut = async {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.ok()?;
+        stream
+            .write_all(b"GET /api/info HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")
+            .await
+            .ok()?;
+        let mut buf = Vec::with_capacity(512);
+        stream.read_to_end(&mut buf).await.ok()?;
+        let txt = String::from_utf8_lossy(&buf);
+        Some(txt.contains("200 OK") && txt.contains("instance_id"))
+    };
+    tokio::time::timeout(Duration::from_millis(400), fut)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(false)
+}
+
+fn write_instance_lock(port: u16) {
+    let lock = InstanceLock {
+        pid: std::process::id(),
+        port,
+    };
+    if let Ok(json) = serde_json::to_string(&lock) {
+        let _ = std::fs::write(instance_lock_path(), json);
+    }
+}
+
+fn cleanup_instance_lock() {
+    let path = instance_lock_path();
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+        if let Ok(lock) = serde_json::from_str::<InstanceLock>(&raw) {
+            if lock.pid == std::process::id() {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let opts = match parse_cli_args() {
@@ -138,6 +193,20 @@ async fn main() {
             std::process::exit(2);
         }
     };
+
+    // Single-instance handoff: check %TEMP%\wiredrop-instance.json
+    if let Ok(raw) = std::fs::read_to_string(instance_lock_path()) {
+        if let Ok(lock) = serde_json::from_str::<InstanceLock>(&raw) {
+            if probe_existing_instance(lock.port).await {
+                let existing_url = format!("http://127.0.0.1:{}", lock.port);
+                println!("WireDrop is already running at {existing_url}");
+                if !opts.no_browser {
+                    launch_app_window(&existing_url);
+                }
+                return;
+            }
+        }
+    }
 
     let receive_dir = opts.receive_dir.unwrap_or_else(default_receive_dir);
     let state = AppState::new(receive_dir);
@@ -179,6 +248,7 @@ async fn main() {
     };
     let local_port = ui_listener.local_addr().map(|a| a.port()).unwrap_or(0);
     state.local_ui_port.store(local_port, Ordering::Relaxed);
+    write_instance_lock(local_port);
 
     let local_url = format!("http://127.0.0.1:{local_port}");
     println!("WireDrop started ({})", state.hostname);
@@ -243,4 +313,5 @@ async fn main() {
         let _ = tokio::join!(discovery_handle, mode_b_handle, mode_a_handle, queue_handle);
     })
     .await;
+    cleanup_instance_lock();
 }

@@ -31,14 +31,15 @@ pub struct ExtractStats {
     pub bytes_written: u64,
 }
 
-/// Bind a TCP listener with `SO_REUSEADDR` enabled so back-to-back transfers and rebinds
-/// never fail with WinError 10048.
+/// Bind a TCP listener exclusively on Windows (preventing port hijacking across instances),
+/// while allowing `SO_REUSEADDR` on non-Windows platforms.
 pub fn bind_reusable_tcp_listener(addr: SocketAddr) -> io::Result<TcpListener> {
     let socket = if addr.is_ipv4() {
         TcpSocket::new_v4()?
     } else {
         TcpSocket::new_v6()?
     };
+    #[cfg(not(windows))]
     socket.set_reuseaddr(true)?;
     socket.bind(addr)?;
     socket.listen(1024)
@@ -641,11 +642,7 @@ pub async fn send_folder_to_peer(
     folder_path: PathBuf,
     conflict_mode: ConflictMode,
 ) -> Result<TransferResult, String> {
-    let mut stream = tokio::time::timeout(Duration::from_secs(15), TcpStream::connect(peer_addr))
-        .await
-        .map_err(|_| format!("Timed out connecting to {peer_addr}"))?
-        .map_err(|e| format!("Failed to connect to {peer_addr}: {e}"))?;
-    let _ = stream.set_nodelay(true);
+    let mut stream = connect_mode_b(peer_addr).await?;
 
     let res = send_one_folder_on_stream(
         &state,
@@ -908,10 +905,20 @@ pub async fn run_queue_worker(state: Arc<AppState>, mut shutdown_rx: watch::Rece
 }
 
 async fn connect_mode_b(addr: SocketAddr) -> Result<TcpStream, String> {
-    let stream = tokio::time::timeout(Duration::from_secs(15), TcpStream::connect(addr))
+    let stream = tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(addr))
         .await
-        .map_err(|_| format!("Timed out connecting to {addr}"))?
-        .map_err(|e| format!("Failed to connect to {addr}: {e}"))?;
+        .map_err(|_| {
+            format!(
+                "Could not reach peer on port {} — click Fix Firewall on the receiving PC",
+                addr.port()
+            )
+        })?
+        .map_err(|e| {
+            format!(
+                "Could not reach peer on port {} — click Fix Firewall on the receiving PC ({e})",
+                addr.port()
+            )
+        })?;
     let _ = stream.set_nodelay(true);
     Ok(stream)
 }

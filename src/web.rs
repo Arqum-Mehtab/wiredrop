@@ -1,8 +1,9 @@
 use crate::network::{refresh_network_status, trigger_windows_autofix};
 use crate::protocol::{
-    ActiveTransferState, AppState, ConflictMode, NetworkInterfaceInfo, PeerInfo, QueuedFolderItem,
-    SharedFolder, TransferDecision, TransferDirection, TransferHeader, TransferPhase,
-    TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE, generate_id, now_unix_ms,
+    ActiveTransferState, AppState, ConflictMode, NetworkInterfaceInfo, PeerInfo,
+    PendingIncomingInfo, QueuedFolderItem, SharedFolder, TransferDecision, TransferDirection,
+    TransferHeader, TransferPhase, TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE, generate_id,
+    now_unix_ms,
 };
 use crate::transfer::{
     bind_reusable_tcp_listener, read_json_frame, sanitize_relative_path, scan_folder_sync,
@@ -50,13 +51,37 @@ struct WebServerCtx {
     is_remote_client: bool,
 }
 
-struct MpscStream<T>(mpsc::Receiver<T>);
+struct MpscStream<T> {
+    rx: mpsc::Receiver<T>,
+    _guard: Option<SseClientGuard>,
+}
 
 impl<T> Stream for MpscStream<T> {
     type Item = T;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        self.0.poll_recv(cx)
+        self.rx.poll_recv(cx)
+    }
+}
+
+struct SseClientGuard(Arc<AppState>);
+
+impl Drop for SseClientGuard {
+    fn drop(&mut self) {
+        let prev = self.0.sse_clients.fetch_sub(1, Ordering::SeqCst);
+        if prev == 1 && self.0.ever_had_ui_client.load(Ordering::SeqCst) {
+            let st = Arc::clone(&self.0);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                if st.sse_clients.load(Ordering::SeqCst) == 0
+                    && st.active_transfers.read().await.is_empty()
+                    && st.send_queue.lock().await.is_empty()
+                    && st.pending_incoming.lock().await.is_empty()
+                {
+                    let _ = st.shutdown_tx.send(true);
+                }
+            });
+        }
     }
 }
 
@@ -79,6 +104,7 @@ pub fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/", get(serve_index))
         .route("/api/info", get(get_info))
         .route("/api/state", get(get_state))
+        .route("/api/incoming", get(get_incoming))
         .route("/api/events", get(sse_events))
         .route("/api/interfaces", get(get_interfaces))
         .route("/api/interfaces/select", post(post_select_interface))
@@ -87,6 +113,7 @@ pub fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/network/bind-mode-a", post(post_bind_mode_a))
         .route("/api/settings", post(post_settings))
         .route("/api/pick-folder", post(post_pick_folder))
+        .route("/api/pick-folders", post(post_pick_folders))
         .route("/api/open-folder", post(post_open_folder))
         .route("/api/fs/list", get(get_fs_list))
         .route("/api/shares", get(get_shares).post(post_add_share))
@@ -256,6 +283,13 @@ async fn get_state(State(ctx): State<WebServerCtx>) -> Json<crate::protocol::Tel
     Json(ctx.state.telemetry_snapshot().await)
 }
 
+async fn get_incoming(State(ctx): State<WebServerCtx>) -> Json<Vec<PendingIncomingInfo>> {
+    let guard = ctx.state.pending_incoming.lock().await;
+    let mut list: Vec<PendingIncomingInfo> = guard.values().map(|e| e.info.clone()).collect();
+    list.sort_by_key(|p| p.received_at_unix_ms);
+    Json(list)
+}
+
 #[derive(Serialize)]
 struct InterfacesResponse {
     selected_ip: Option<String>,
@@ -297,6 +331,9 @@ async fn sse_events(
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let (tx, rx) = mpsc::channel::<Result<Event, Infallible>>(4);
     let state = Arc::clone(&ctx.state);
+    state.ever_had_ui_client.store(true, Ordering::SeqCst);
+    state.sse_clients.fetch_add(1, Ordering::SeqCst);
+    let guard = SseClientGuard(Arc::clone(&state));
     let mut shutdown_rx = state.shutdown_tx.subscribe();
 
     tokio::spawn(async move {
@@ -322,7 +359,11 @@ async fn sse_events(
         }
     });
 
-    Sse::new(MpscStream(rx)).keep_alive(KeepAlive::default())
+    Sse::new(MpscStream {
+        rx,
+        _guard: Some(guard),
+    })
+    .keep_alive(KeepAlive::default())
 }
 
 async fn post_network_refresh(
@@ -398,83 +439,68 @@ struct PickFolderResponse {
     path: Option<String>,
 }
 
-async fn post_pick_folder(Query(q): Query<PickFolderQuery>) -> Response {
-    let title = q
-        .title
-        .unwrap_or_else(|| "Select Folder".to_string())
-        .replace('\'', "''");
+#[derive(Serialize)]
+struct PickFoldersResponse {
+    cancelled: bool,
+    paths: Vec<String>,
+}
 
-    let res = tokio::task::spawn_blocking(move || pick_folder_windows_sync(&title)).await;
+async fn post_pick_folder(Query(q): Query<PickFolderQuery>) -> Response {
+    let title = q.title.unwrap_or_else(|| "Select Folder".to_string());
+
+    let res = tokio::task::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_title(&title)
+            .pick_folder()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await;
+
     match res {
-        Ok(Ok(Some(path))) => Json(PickFolderResponse {
+        Ok(Some(path)) => Json(PickFolderResponse {
             cancelled: false,
             path: Some(path),
         })
         .into_response(),
-        Ok(Ok(None)) => Json(PickFolderResponse {
+        Ok(None) => Json(PickFolderResponse {
             cancelled: true,
             path: None,
         })
         .into_response(),
-        Ok(Err(e)) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e),
         Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
 
-#[cfg(windows)]
-fn pick_folder_windows_sync(title: &str) -> Result<Option<String>, String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+async fn post_pick_folders(Query(q): Query<PickFolderQuery>) -> Response {
+    let title = q
+        .title
+        .unwrap_or_else(|| "Select Folders to Send".to_string());
 
-    let script = format!(
-        r#"Add-Type -AssemblyName System.Windows.Forms
-$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-$dlg.Description = '{title}'
-$dlg.UseDescriptionForTitle = $true
-$dlg.ShowNewFolderButton = $true
-$owner = New-Object System.Windows.Forms.Form -Property @{{TopMost = $true}}
-$res = $dlg.ShowDialog($owner)
-$owner.Dispose()
-if ($res -eq [System.Windows.Forms.DialogResult]::OK) {{
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    Write-Output $dlg.SelectedPath
-}}"#
-    );
+    let res = tokio::task::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_title(&title)
+            .pick_folders()
+            .map(|list| {
+                list.into_iter()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+            })
+    })
+    .await;
 
-    let output = std::process::Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-STA",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &script,
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(|e| format!("Failed to open Windows folder picker: {e}"))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(if stderr.is_empty() {
-            "Folder picker failed".to_string()
-        } else {
-            stderr
-        });
+    match res {
+        Ok(Some(paths)) if !paths.is_empty() => Json(PickFoldersResponse {
+            cancelled: false,
+            paths,
+        })
+        .into_response(),
+        Ok(_) => Json(PickFoldersResponse {
+            cancelled: true,
+            paths: Vec::new(),
+        })
+        .into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
-
-    let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if chosen.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(chosen))
-    }
-}
-
-#[cfg(not(windows))]
-fn pick_folder_windows_sync(_title: &str) -> Result<Option<String>, String> {
-    Err("Native Windows folder picker is only available on Windows".to_string())
 }
 
 #[derive(Deserialize)]
@@ -999,10 +1025,26 @@ async fn post_drop_upload(
         .unwrap_or_else(|| "Dropped Files".to_string());
     let conflict_mode = q.conflict_mode.unwrap_or_default();
 
-    let mut stream = match tokio::time::timeout(Duration::from_secs(15), TcpStream::connect(peer_addr)).await {
+    let mut stream = match tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(peer_addr)).await {
         Ok(Ok(s)) => s,
-        Ok(Err(e)) => return api_error(StatusCode::BAD_GATEWAY, format!("Connect failed: {e}")),
-        Err(_) => return api_error(StatusCode::GATEWAY_TIMEOUT, "Timed out connecting to peer"),
+        Ok(Err(e)) => {
+            return api_error(
+                StatusCode::BAD_GATEWAY,
+                format!(
+                    "Could not reach peer on port {} — click Fix Firewall on the receiving PC ({e})",
+                    peer_addr.port()
+                ),
+            )
+        }
+        Err(_) => {
+            return api_error(
+                StatusCode::GATEWAY_TIMEOUT,
+                format!(
+                    "Could not reach peer on port {} — click Fix Firewall on the receiving PC",
+                    peer_addr.port()
+                ),
+            )
+        }
     };
     let _ = stream.set_nodelay(true);
 

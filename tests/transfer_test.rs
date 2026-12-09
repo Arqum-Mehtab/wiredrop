@@ -575,3 +575,77 @@ async fn mode_b_persistent_queue_transfers_multiple_folders_on_one_connection() 
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), worker_task).await;
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), accept_task).await;
 }
+
+#[tokio::test]
+async fn mode_b_pending_incoming_accept_completes_byte_for_byte() {
+    let tmp = TempDir::new().unwrap();
+    let src_base = tmp.path().join("src");
+    let dest_root = tmp.path().join("dest");
+    fs::create_dir_all(&src_base).unwrap();
+    fs::create_dir_all(&dest_root).unwrap();
+
+    let (src_root, expected_files) = build_test_dataset(&src_base);
+    let folder_name = src_root.file_name().unwrap().to_string_lossy().into_owned();
+
+    let recv_state = AppState::new(dest_root.clone());
+    recv_state.auto_accept.store(false, Ordering::Relaxed);
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let recv_clone = Arc::clone(&recv_state);
+    let recv_handle = tokio::spawn(async move {
+        let (stream, remote) = listener.accept().await.unwrap();
+        let rx = recv_clone.shutdown_tx.subscribe();
+        handle_incoming_tcp_connection(recv_clone, stream, remote, rx).await
+    });
+
+    let send_state = AppState::new(tmp.path().join("unused"));
+    let src_clone = src_root.clone();
+    let send_handle = tokio::spawn(async move {
+        send_folder_to_peer(
+            send_state,
+            addr,
+            "Receiver".to_string(),
+            src_clone,
+            ConflictMode::Overwrite,
+        )
+        .await
+    });
+
+    // Wait for pending incoming state to populate, then accept it
+    let mut accepted = false;
+    for _ in 0..100 {
+        let tid_opt = {
+            let pending = recv_state.pending_incoming.lock().await;
+            pending.keys().next().cloned()
+        };
+        if let Some(tid) = tid_opt {
+            let entry = {
+                let mut pending = recv_state.pending_incoming.lock().await;
+                pending.remove(&tid).unwrap()
+            };
+            assert_eq!(entry.info.folder_name, folder_name);
+            let _ = entry.responder.send(true);
+            accepted = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(accepted, "Incoming transfer should populate pending_incoming");
+
+    let send_res = send_handle.await.unwrap().expect("Accepted transfer must succeed");
+    assert!(send_res.ok);
+    assert_eq!(send_res.files_written, expected_files.len() as u64);
+
+    let recv_res = recv_handle.await.unwrap().expect("Receiver should complete");
+    assert!(recv_res.ok);
+
+    let received_folder = dest_root.join(&folder_name);
+    for (rel, _) in &expected_files {
+        assert_eq!(
+            sha256_file(&src_root.join(rel)).unwrap(),
+            sha256_file(&received_folder.join(rel)).unwrap()
+        );
+    }
+}

@@ -4,7 +4,7 @@ use crate::protocol::{
 };
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -384,6 +384,101 @@ fn check_windows_profile_and_firewall(_selected_iface: Option<&str>) -> (Option<
     (Some(true), Some(true))
 }
 
+pub fn encode_utf16le_base64(input: &str) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut bytes = Vec::with_capacity(input.len() * 2);
+    for unit in input.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Deduplicate discovered peers by normalized `hostname.to_uppercase()`, dropping self-beacons
+/// and preferring `is_apipa == true` (`169.254.x.x`) over non-APIPA addresses.
+pub fn upsert_discovered_peer(
+    peers: &mut HashMap<String, PeerInfo>,
+    local_hostname: &str,
+    beacon: DiscoveryBeacon,
+    src_ip: Option<IpAddr>,
+    now_ms: u64,
+) {
+    let beacon_host = beacon.hostname.trim();
+    if !local_hostname.trim().is_empty() && beacon_host.eq_ignore_ascii_case(local_hostname.trim()) {
+        return;
+    }
+
+    let peer_ip = if beacon.ip.trim().is_empty() {
+        src_ip.map(|ip| ip.to_string()).unwrap_or_default()
+    } else {
+        beacon.ip.trim().to_string()
+    };
+    if peer_ip.is_empty() {
+        return;
+    }
+
+    let is_apipa = beacon.is_apipa
+        || peer_ip
+            .parse::<Ipv4Addr>()
+            .map(is_apipa_ipv4)
+            .unwrap_or(false);
+
+    let key = if beacon_host.is_empty() {
+        peer_ip.to_uppercase()
+    } else {
+        beacon_host.to_uppercase()
+    };
+
+    if let Some(existing) = peers.get(&key) {
+        let not_expired =
+            now_ms.saturating_sub(existing.last_seen_unix_ms) <= PEER_TIMEOUT_SECS * 1000;
+        if not_expired && existing.is_apipa && !is_apipa {
+            // Keep the active 169.254.x.x Direct Ethernet address instead of downgrading to Wi-Fi
+            return;
+        }
+    }
+
+    let display_host = if beacon_host.is_empty() {
+        peer_ip.clone()
+    } else {
+        beacon_host.to_string()
+    };
+
+    peers.insert(
+        key.clone(),
+        PeerInfo {
+            instance_id: key,
+            hostname: display_host,
+            ip: peer_ip,
+            tcp_port: beacon.tcp_port,
+            http_port: beacon.http_port,
+            interface_name: beacon.interface_name,
+            is_apipa,
+            auto_accept: beacon.auto_accept,
+            manual: false,
+            last_seen_unix_ms: now_ms,
+        },
+    );
+}
+
 #[cfg(windows)]
 pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkStatus, String> {
     let selected_iface = {
@@ -397,18 +492,30 @@ pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkSta
         let iface_clause = match selected_iface {
             Some(ref name) if !name.is_empty() => {
                 let escaped = name.replace('\'', "''");
-                format!(r#"$_.InterfaceAlias -like "Ethernet*" -or $_.InterfaceAlias -eq '{escaped}'"#)
+                format!(
+                    r#"$_.InterfaceAlias -like "Ethernet*" -or $_.InterfaceAlias -eq '{escaped}'"#
+                )
             }
             _ => r#"$_.InterfaceAlias -like "Ethernet*""#.to_string(),
         };
 
         let inner_cmd = format!(
-            r#"Get-NetConnectionProfile | Where-Object {{ {iface_clause} }} | Set-NetConnectionProfile -NetworkCategory Private; if (-not (Get-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -ErrorAction SilentlyContinue)) {{ New-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Direction Inbound -Protocol TCP -LocalPort 9090,9092 -Action Allow -Profile Any | Out-Null }} else {{ Set-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Enabled True -Action Allow -Profile Any | Out-Null }}; if (-not (Get-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -ErrorAction SilentlyContinue)) {{ New-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Direction Inbound -Protocol UDP -LocalPort 9091 -Action Allow -Profile Any | Out-Null }} else {{ Set-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Enabled True -Action Allow -Profile Any | Out-Null }}"#
+            r#"Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object {{ {iface_clause} }} | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue;
+if (-not (Get-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -ErrorAction SilentlyContinue)) {{
+    New-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Direction Inbound -Protocol TCP -LocalPort 9090,9092 -Action Allow -Profile Any | Out-Null
+}} else {{
+    Set-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Enabled True -Action Allow -Profile Any | Out-Null
+}};
+if (-not (Get-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -ErrorAction SilentlyContinue)) {{
+    New-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Direction Inbound -Protocol UDP -LocalPort 9091 -Action Allow -Profile Any | Out-Null
+}} else {{
+    Set-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Enabled True -Action Allow -Profile Any | Out-Null
+}}"#
         );
 
-        let encoded_inner = inner_cmd.replace('\'', "''");
+        let encoded = encode_utf16le_base64(&inner_cmd);
         let launcher = format!(
-            "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command','{encoded_inner}'"
+            "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}'"
         );
 
         let output = std::process::Command::new("powershell")
@@ -518,7 +625,15 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         .as_ref()
         .map(|ip| format!("http://{ip}:{}", state.mode_a_port));
 
-    let (ready, status_level, status_label) = if interfaces.is_empty() {
+    let discovery_error = state.discovery_error.read().await.clone();
+
+    let (ready, status_level, status_label) = if let Some(ref derr) = discovery_error {
+        (
+            false,
+            "amber".to_string(),
+            format!("Discovery Blocked ({derr})"),
+        )
+    } else if interfaces.is_empty() {
         (
             false,
             "red".to_string(),
@@ -537,7 +652,7 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
             (Some(true), Some(true)) => (
                 true,
                 "green".to_string(),
-                format!("Wired • {ip_str}"),
+                format!("Direct Wire • {ip_str}"),
             ),
             (Some(false), _) | (_, Some(false)) => (
                 false,
@@ -547,7 +662,7 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
             _ => (
                 true,
                 "green".to_string(),
-                format!("Wired • {ip_str}"),
+                format!("Direct Wire • {ip_str}"),
             ),
         }
     } else {
@@ -562,7 +677,7 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
             (Some(false), _) | (_, Some(false)) => (
                 false,
                 "amber".to_string(),
-                format!("Fix Firewall • {ip_str}"),
+                format!("Fix • {ip_str}"),
             ),
             _ => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
         }
@@ -581,6 +696,7 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         ready,
         status_level,
         status_label,
+        discovery_error,
         interfaces,
     };
 
@@ -637,6 +753,7 @@ async fn send_discovery_beacons(state: &Arc<AppState>) {
                 if bcast != apipa_bcast {
                     targets.push((ip, apipa_bcast));
                 }
+                targets.push((ip, Ipv4Addr::BROADCAST));
             }
         }
     }
@@ -656,9 +773,15 @@ pub async fn run_discovery_service(state: Arc<AppState>, mut shutdown_rx: watch:
     let recv_socket = match UdpSocket::bind(bind_addr).await {
         Ok(sock) => {
             let _ = sock.set_broadcast(true);
+            *state.discovery_error.write().await = None;
             Some(sock)
         }
-        Err(_) => None,
+        Err(e) => {
+            let msg = format!("UDP {} bind failed: {e}", state.discovery_port);
+            eprintln!("WireDrop discovery error: {msg}");
+            *state.discovery_error.write().await = Some(msg);
+            None
+        }
     };
 
     let mut last_full_check: Option<Instant> = None;
@@ -698,28 +821,14 @@ pub async fn run_discovery_service(state: Arc<AppState>, mut shutdown_rx: watch:
             } => {
                 if let Ok((len, src_addr)) = res {
                     if let Ok(beacon) = serde_json::from_slice::<DiscoveryBeacon>(&recv_buf[..len]) {
-                        if beacon.instance_id == state.instance_id {
-                            continue;
-                        }
-                        let peer_ip = if beacon.ip.is_empty() {
-                            src_addr.ip().to_string()
-                        } else {
-                            beacon.ip
-                        };
-                        let peer = PeerInfo {
-                            instance_id: beacon.instance_id.clone(),
-                            hostname: beacon.hostname,
-                            ip: peer_ip,
-                            tcp_port: beacon.tcp_port,
-                            http_port: beacon.http_port,
-                            interface_name: beacon.interface_name,
-                            is_apipa: beacon.is_apipa,
-                            auto_accept: beacon.auto_accept,
-                            manual: false,
-                            last_seen_unix_ms: now_unix_ms(),
-                        };
                         let mut peers = state.peers.write().await;
-                        peers.insert(beacon.instance_id, peer);
+                        upsert_discovered_peer(
+                            &mut peers,
+                            &state.hostname,
+                            beacon,
+                            Some(src_addr.ip()),
+                            now_unix_ms(),
+                        );
                     }
                 }
             }
@@ -800,5 +909,99 @@ mod tests {
         assert_eq!(sorted[0].interface_type, "LAN");
         assert!(sorted[0].is_ethernet);
         assert_eq!(sorted[1].interface_type, "Wi-Fi");
+    }
+
+    #[test]
+    fn deduplicates_peers_by_hostname_and_prefers_apipa() {
+        let mut peers = HashMap::new();
+        let now = 1_000_000u64;
+
+        // 1. First beacon arrives over Wi-Fi
+        upsert_discovered_peer(
+            &mut peers,
+            "LOCAL-PC",
+            DiscoveryBeacon {
+                instance_id: "wd-1".to_string(),
+                hostname: "Remote-PC".to_string(),
+                ip: "192.168.18.20".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Wi-Fi".to_string(),
+                is_apipa: false,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            now,
+        );
+        // 2. Second beacon from same hostname arrives over APIPA 169.254.x.x with new instance_id
+        upsert_discovered_peer(
+            &mut peers,
+            "LOCAL-PC",
+            DiscoveryBeacon {
+                instance_id: "wd-2".to_string(),
+                hostname: "remote-pc".to_string(),
+                ip: "169.254.55.8".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Ethernet".to_string(),
+                is_apipa: true,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            now + 100,
+        );
+        // 3. Third beacon from same hostname arrives again over Wi-Fi; must NOT overwrite APIPA
+        upsert_discovered_peer(
+            &mut peers,
+            "LOCAL-PC",
+            DiscoveryBeacon {
+                instance_id: "wd-3".to_string(),
+                hostname: "REMOTE-PC".to_string(),
+                ip: "192.168.18.20".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Wi-Fi".to_string(),
+                is_apipa: false,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            now + 200,
+        );
+
+        assert_eq!(peers.len(), 1);
+        let peer = peers.get("REMOTE-PC").expect("Peer keyed by uppercase hostname");
+        assert_eq!(peer.ip, "169.254.55.8");
+        assert!(peer.is_apipa);
+    }
+
+    #[test]
+    fn ignores_self_beacons_matching_local_hostname() {
+        let mut peers = HashMap::new();
+        upsert_discovered_peer(
+            &mut peers,
+            "DESKTOP-SELF",
+            DiscoveryBeacon {
+                instance_id: "other-instance".to_string(),
+                hostname: "desktop-self".to_string(),
+                ip: "169.254.55.7".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Ethernet 2".to_string(),
+                is_apipa: true,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            1_000_000,
+        );
+        assert!(peers.is_empty());
+    }
+
+    #[test]
+    fn encodes_utf16le_base64_for_powershell() {
+        assert_eq!(encode_utf16le_base64("hi"), "aABpAA==");
     }
 }
