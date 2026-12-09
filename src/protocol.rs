@@ -13,6 +13,12 @@ pub const MODE_B_TCP_PORT: u16 = 9092;
 pub const IO_BUFFER_SIZE: usize = 1024 * 1024;
 pub const DUPLEX_BUFFER_SIZE: usize = 2 * 1024 * 1024;
 pub const MAX_HEADER_BYTES: usize = 1024 * 1024;
+pub const MAX_MANIFEST_BYTES: usize = 64 * 1024 * 1024;
+
+pub const IDLE_IO_TIMEOUT_SECS: u64 = 20;
+pub const RECONNECT_RETRY_INTERVAL_SECS: u64 = 4;
+pub const RECONNECT_MAX_DURATION_SECS: u64 = 600;
+pub const RESUME_TOKEN_TTL_MS: u64 = 30 * 60 * 1000;
 
 pub const DISCOVERY_INTERVAL_SECS: u64 = 2;
 pub const PEER_TIMEOUT_SECS: u64 = 10;
@@ -31,6 +37,19 @@ impl Default for ConflictMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ManifestFile {
+    pub rel_path: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ManifestResponse {
+    pub needed_files: Vec<String>,
+    pub already_present_files: u64,
+    pub already_present_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransferHeader {
     pub transfer_id: String,
     pub sender_hostname: String,
@@ -38,6 +57,10 @@ pub struct TransferHeader {
     pub total_bytes: u64,
     pub total_files: u64,
     pub conflict_mode: ConflictMode,
+    #[serde(default)]
+    pub resume_token: Option<String>,
+    #[serde(default)]
+    pub has_manifest: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -160,6 +183,7 @@ pub enum TransferPhase {
     WaitingAccept,
     Scanning,
     Active,
+    Reconnecting,
     Completed,
     Failed,
     Declined,
@@ -212,6 +236,8 @@ pub struct QueuedFolderItem {
     pub total_files: u64,
     pub total_bytes: u64,
     pub conflict_mode: ConflictMode,
+    #[serde(default)]
+    pub resume_token: String,
     pub added_at_unix_ms: u64,
 }
 
@@ -227,6 +253,8 @@ pub struct TelemetrySnapshot {
     pub receive_dir: String,
     pub auto_accept: bool,
     pub bind_all_mode_a: bool,
+    pub lid_close_sleeps: bool,
+    pub auto_fix_last_error: Option<String>,
 }
 
 #[derive(Debug)]
@@ -234,6 +262,7 @@ struct SpeedTracker {
     started_at: Instant,
     last_sample_at: Instant,
     last_sample_bytes: u64,
+    baseline_bytes: u64,
     ema_bytes_per_sec: f64,
 }
 
@@ -244,6 +273,7 @@ impl SpeedTracker {
             started_at: now,
             last_sample_at: now,
             last_sample_bytes: 0,
+            baseline_bytes: 0,
             ema_bytes_per_sec: 0.0,
         }
     }
@@ -260,6 +290,7 @@ pub struct ActiveTransferState {
     pub files_completed: AtomicU64,
     pub files_skipped: AtomicU64,
     pub cancelled: AtomicBool,
+    cancel_tx: watch::Sender<bool>,
     phase: Mutex<TransferPhase>,
     current_file: Mutex<String>,
     error: Mutex<Option<String>>,
@@ -276,6 +307,7 @@ impl ActiveTransferState {
         total_bytes: u64,
         total_files: u64,
     ) -> Self {
+        let (cancel_tx, _) = watch::channel(false);
         Self {
             transfer_id,
             direction,
@@ -287,6 +319,7 @@ impl ActiveTransferState {
             files_completed: AtomicU64::new(0),
             files_skipped: AtomicU64::new(0),
             cancelled: AtomicBool::new(false),
+            cancel_tx,
             phase: Mutex::new(phase),
             current_file: Mutex::new(String::new()),
             error: Mutex::new(None),
@@ -295,11 +328,42 @@ impl ActiveTransferState {
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::Relaxed)
+        self.cancelled.load(Ordering::SeqCst)
     }
 
     pub fn cancel(&self) {
-        self.cancelled.store(true, Ordering::Relaxed);
+        self.cancelled.store(true, Ordering::SeqCst);
+        let _ = self.cancel_tx.send(true);
+    }
+
+    pub fn subscribe_cancel(&self) -> watch::Receiver<bool> {
+        self.cancel_tx.subscribe()
+    }
+
+    pub async fn apply_resume_baseline(&self, skipped_files: u64, skipped_bytes: u64) {
+        self.files_skipped.store(skipped_files, Ordering::Relaxed);
+        self.files_completed.store(skipped_files, Ordering::Relaxed);
+        self.bytes_transferred.store(skipped_bytes, Ordering::Relaxed);
+        let mut tracker = self.speed.lock().await;
+        let now = Instant::now();
+        tracker.started_at = now;
+        tracker.last_sample_at = now;
+        tracker.last_sample_bytes = skipped_bytes;
+        tracker.baseline_bytes = skipped_bytes;
+        tracker.ema_bytes_per_sec = 0.0;
+    }
+
+    pub async fn reset_progress_for_attempt(&self) {
+        self.bytes_transferred.store(0, Ordering::Relaxed);
+        self.files_completed.store(0, Ordering::Relaxed);
+        self.files_skipped.store(0, Ordering::Relaxed);
+        let mut tracker = self.speed.lock().await;
+        let now = Instant::now();
+        tracker.started_at = now;
+        tracker.last_sample_at = now;
+        tracker.last_sample_bytes = 0;
+        tracker.baseline_bytes = 0;
+        tracker.ema_bytes_per_sec = 0.0;
     }
 
     pub async fn set_phase(&self, phase: TransferPhase) {
@@ -327,6 +391,19 @@ impl ActiveTransferState {
         self.set_phase(TransferPhase::Failed).await;
     }
 
+    pub async fn set_reconnect_status(&self, msg: String) {
+        {
+            let mut guard = self.error.lock().await;
+            *guard = Some(msg);
+        }
+        self.set_phase(TransferPhase::Reconnecting).await;
+    }
+
+    pub async fn clear_error(&self) {
+        let mut guard = self.error.lock().await;
+        *guard = None;
+    }
+
     pub fn add_bytes(&self, n: u64) {
         self.bytes_transferred.fetch_add(n, Ordering::Relaxed);
     }
@@ -349,7 +426,9 @@ impl ActiveTransferState {
         let current_file = self.current_file.lock().await.clone();
         let error = self.error.lock().await.clone();
 
-        let (speed_mbps, eta_seconds) = {
+        let (speed_mbps, eta_seconds) = if matches!(phase, TransferPhase::Reconnecting) {
+            (0.0, None)
+        } else {
             let mut tracker = self.speed.lock().await;
             let now = Instant::now();
             let dt = now.duration_since(tracker.last_sample_at).as_secs_f64();
@@ -365,14 +444,15 @@ impl ActiveTransferState {
                 tracker.last_sample_at = now;
                 tracker.last_sample_bytes = bytes;
             }
+            let transferred_this_session = bytes.saturating_sub(tracker.baseline_bytes);
             let effective_bps = if matches!(phase, TransferPhase::Completed) {
                 let total_secs = now.duration_since(tracker.started_at).as_secs_f64().max(0.001);
-                bytes as f64 / total_secs
+                transferred_this_session as f64 / total_secs
             } else if tracker.ema_bytes_per_sec > 0.0 {
                 tracker.ema_bytes_per_sec
             } else {
                 let total_secs = now.duration_since(tracker.started_at).as_secs_f64().max(0.001);
-                bytes as f64 / total_secs
+                transferred_this_session as f64 / total_secs
             };
             let mbps = effective_bps / (1024.0 * 1024.0);
             let eta = if matches!(phase, TransferPhase::Active)
@@ -412,6 +492,13 @@ pub fn now_unix_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+pub fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
 }
 
 pub fn generate_id(prefix: &str) -> String {
@@ -458,11 +545,15 @@ pub struct AppState {
     pub peers: RwLock<HashMap<String, PeerInfo>>,
     pub network_status: RwLock<NetworkStatus>,
     pub pending_incoming: Mutex<HashMap<String, PendingIncomingEntry>>,
+    pub accepted_resume_tokens: Mutex<HashMap<String, u64>>,
     pub send_queue: Mutex<Vec<QueuedFolderItem>>,
     pub queue_notify: Notify,
     pub active_transfers: RwLock<HashMap<String, Arc<ActiveTransferState>>>,
     pub recent_transfers: RwLock<Vec<TransferProgress>>,
     pub discovery_error: RwLock<Option<String>>,
+    pub auto_fix_attempted: AtomicBool,
+    pub auto_fix_last_error: Mutex<Option<String>>,
+    pub lid_close_sleeps: AtomicBool,
     pub sse_clients: AtomicUsize,
     pub ever_had_ui_client: AtomicBool,
     pub mode_a_rebind_tx: watch::Sender<String>,
@@ -488,11 +579,15 @@ impl AppState {
             peers: RwLock::new(HashMap::new()),
             network_status: RwLock::new(NetworkStatus::default()),
             pending_incoming: Mutex::new(HashMap::new()),
+            accepted_resume_tokens: Mutex::new(HashMap::new()),
             send_queue: Mutex::new(Vec::new()),
             queue_notify: Notify::new(),
             active_transfers: RwLock::new(HashMap::new()),
             recent_transfers: RwLock::new(Vec::new()),
             discovery_error: RwLock::new(None),
+            auto_fix_attempted: AtomicBool::new(false),
+            auto_fix_last_error: Mutex::new(None),
+            lid_close_sleeps: AtomicBool::new(false),
             sse_clients: AtomicUsize::new(0),
             ever_had_ui_client: AtomicBool::new(false),
             mode_a_rebind_tx,
@@ -561,6 +656,7 @@ impl AppState {
         let recent_transfers = self.recent_transfers.read().await.clone();
         let shared_folders = self.shared_folders.read().await.clone();
         let receive_dir = self.receive_dir.read().await.to_string_lossy().into_owned();
+        let auto_fix_last_error = self.auto_fix_last_error.lock().await.clone();
 
         TelemetrySnapshot {
             network,
@@ -573,6 +669,8 @@ impl AppState {
             receive_dir,
             auto_accept: self.auto_accept.load(Ordering::Relaxed),
             bind_all_mode_a: self.bind_all_mode_a.load(Ordering::Relaxed),
+            lid_close_sleeps: self.lid_close_sleeps.load(Ordering::Relaxed),
+            auto_fix_last_error,
         }
     }
 }

@@ -1080,6 +1080,16 @@
                 <button id="settingsFixFwBtn" class="pill-btn sm" onclick="runAutoFix()">Fix Firewall</button>
               </div>
             </div>
+
+            <div id="settingsLidRow" class="setting-row hidden">
+              <div>
+                <div class="setting-label">Laptop Lid Close Action</div>
+                <div class="setting-desc">Closing laptop lid will still sleep Windows unless Lid Close Action is set to Do nothing</div>
+              </div>
+              <div class="setting-control">
+                <button id="settingsLidBtn" class="pill-btn sm" onclick="setLidDoNothing()">Set Do Nothing</button>
+              </div>
+            </div>
           </div>
         </div>
       </main>
@@ -1379,14 +1389,19 @@
 
       if (net.discovery_error) {
         document.getElementById('settingsFwDesc').textContent = net.discovery_error;
+      } else if (snap.auto_fix_last_error && !net.ready) {
+        document.getElementById('settingsFwDesc').textContent = snap.auto_fix_last_error;
       } else {
         document.getElementById('settingsFwDesc').textContent = net.ready
           ? `Ready (${net.selected_interface || 'Ethernet'} \u2022 Private \u2022 Firewall Open)`
           : net.wifi_only
             ? 'Only Wi-Fi is active. Plug in an Ethernet cable for full wired speed.'
-            : 'Firewall rules or Public network profile may block incoming drops.';
+            : 'Firewall rules may block incoming drops.';
       }
+      document.getElementById('sidebarNetPill').title =
+        snap.auto_fix_last_error || 'Click to fix firewall or open settings';
       document.getElementById('settingsFixFwBtn').classList.toggle('hidden', !!net.ready && !net.wifi_only && !net.discovery_error);
+      document.getElementById('settingsLidRow').classList.toggle('hidden', !snap.lid_close_sleeps);
 
       renderInterfacesDropdown(net);
       renderRadarPeers(snap.peers || []);
@@ -1471,21 +1486,31 @@
       const activeList = document.getElementById('queueActiveList');
       activeSec.classList.toggle('hidden', !active.length);
       if (active.length) {
-        activeList.innerHTML = active.map(t => `
+        activeList.innerHTML = active.map(t => {
+          const isReconnecting = t.phase === 'reconnecting';
+          const dotCls = isReconnecting ? 'amber' : 'green';
+          const subLine = isReconnecting
+            ? (t.error || 'Reconnecting... (retrying)')
+            : (t.current_file || t.phase);
+          const statText = isReconnecting
+            ? `Reconnecting \u00B7 ${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}`
+            : `${(t.speed_mbps || 0).toFixed(1)} MB/s \u00B7 ${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}`;
+          return `
           <div class="track-row">
             <div class="track-left">
-              <div class="track-index"><span class="status-dot green" style="display:inline-block;"></span></div>
+              <div class="track-index"><span class="status-dot ${dotCls}" style="display:inline-block;"></span></div>
               <div class="track-info">
                 <div class="track-title">${escapeHtml(t.folder_name)}</div>
-                <div class="track-sub">${escapeHtml(stripIpSuffix(t.peer_label))} &middot; ${escapeHtml(t.current_file || t.phase)}</div>
+                <div class="track-sub">${escapeHtml(stripIpSuffix(t.peer_label))} &middot; ${escapeHtml(subLine)}</div>
               </div>
             </div>
             <div class="track-right tabular">
-              <span class="inline-status">${(t.speed_mbps || 0).toFixed(1)} MB/s &middot; ${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}</span>
+              <span class="inline-status">${escapeHtml(statText)}</span>
               <button class="pill-btn ghost sm" onclick="cancelActiveTransfer('${escapeHtml(t.transfer_id)}')">Cancel</button>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
 
       const queue = snap.queue || [];
@@ -1602,22 +1627,30 @@
       const total = active.total_bytes || 0;
       const done = active.bytes_transferred || 0;
       const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
+      const isReconnecting = active.phase === 'reconnecting';
 
       const peerName = stripIpSuffix(active.peer_label);
       document.getElementById('dockTitle').textContent = active.folder_name;
-      document.getElementById('dockSub').textContent =
-        active.direction === 'send' || active.direction === 'mode_a_download'
-          ? `To ${peerName}`
-          : `From ${peerName}`;
+      document.getElementById('dockSub').textContent = isReconnecting
+        ? (active.error || 'Reconnecting... (retrying)')
+        : (active.direction === 'send' || active.direction === 'mode_a_download'
+            ? `To ${peerName}`
+            : `From ${peerName}`);
 
-      document.getElementById('dockProgressFill').style.width = pct.toFixed(1) + '%';
+      const fillEl = document.getElementById('dockProgressFill');
+      fillEl.style.width = pct.toFixed(1) + '%';
+      fillEl.style.background = isReconnecting ? 'var(--amber)' : 'var(--accent)';
 
       const sizePart = total > 0 ? `${fmtBytes(done)} / ${fmtBytes(total)}` : fmtBytes(done);
-      const speedPart = `${(active.speed_mbps || 0).toFixed(1)} MB/s`;
-      const etaPart = fmtEtaShort(active.eta_seconds);
-      const parts = [sizePart, speedPart];
-      if (etaPart) parts.push(etaPart);
-      document.getElementById('dockCompactStats').textContent = parts.join(' \u00B7 ');
+      if (isReconnecting) {
+        document.getElementById('dockCompactStats').textContent = `${sizePart} \u00B7 Reconnecting... (retrying)`;
+      } else {
+        const speedPart = `${(active.speed_mbps || 0).toFixed(1)} MB/s`;
+        const etaPart = fmtEtaShort(active.eta_seconds);
+        const parts = [sizePart, speedPart];
+        if (etaPart) parts.push(etaPart);
+        document.getElementById('dockCompactStats').textContent = parts.join(' \u00B7 ');
+      }
     }
 
     function renderIncomingSheet(pending) {
@@ -1736,9 +1769,25 @@
             conflict_mode: conflictPref
           })
         });
-        showToast(`Queued ${res.queued} folder${res.queued === 1 ? '' : 's'}`);
+        const lidNote = latestState && latestState.lid_close_sleeps
+          ? ' (keep laptop lid open while transferring)'
+          : '';
+        showToast(`Queued ${res.queued} folder${res.queued === 1 ? '' : 's'}${lidNote}`);
       } catch (e) {
         showToast(e.message);
+      }
+    }
+
+    async function setLidDoNothing() {
+      const btn = document.getElementById('settingsLidBtn');
+      btn.disabled = true;
+      try {
+        await apiJson('/api/power/lid-do-nothing', { method: 'POST' });
+        showToast('AC Lid Close Action set to Do nothing');
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
       }
     }
 

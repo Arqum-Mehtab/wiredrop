@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use wiredrop::network::{refresh_network_status, run_discovery_service};
+use wiredrop::network::{maybe_run_startup_autofix, refresh_network_status, run_discovery_service};
+use wiredrop::power::check_lid_close_sleeps_on_ac;
 use wiredrop::protocol::{default_receive_dir, AppState, SharedFolder};
 use wiredrop::transfer::{
     run_mode_b_receiver, run_queue_worker, scan_folder_sync, to_windows_long_path,
@@ -238,6 +239,21 @@ async fn main() {
     }
 
     let net_status = refresh_network_status(&state, true).await;
+
+    let lid_state = Arc::clone(&state);
+    tokio::spawn(async move {
+        let sleeps = tokio::task::spawn_blocking(check_lid_close_sleeps_on_ac)
+            .await
+            .unwrap_or(false);
+        lid_state.lid_close_sleeps.store(sleeps, Ordering::Relaxed);
+    });
+
+    if !opts.no_browser {
+        let autofix_state = Arc::clone(&state);
+        tokio::spawn(async move {
+            maybe_run_startup_autofix(&autofix_state).await;
+        });
+    }
 
     let ui_listener = match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await {
         Ok(l) => l,

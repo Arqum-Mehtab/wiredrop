@@ -1,17 +1,22 @@
+use crate::power::KeepAwakeGuard;
 use crate::protocol::{
-    ActiveTransferState, AppState, ConflictMode, PendingIncomingEntry, PendingIncomingInfo,
-    QueuedFolderItem, TransferDecision, TransferDirection, TransferHeader, TransferPhase,
-    TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE, MAX_HEADER_BYTES, generate_id,
+    ActiveTransferState, AppState, ConflictMode, ManifestFile, ManifestResponse,
+    PendingIncomingEntry, PendingIncomingInfo, QueuedFolderItem, TransferDecision,
+    TransferDirection, TransferHeader, TransferPhase, TransferResult, DUPLEX_BUFFER_SIZE,
+    IDLE_IO_TIMEOUT_SECS, IO_BUFFER_SIZE, MAX_HEADER_BYTES, MAX_MANIFEST_BYTES,
+    RECONNECT_MAX_DURATION_SECS, RECONNECT_RETRY_INTERVAL_SECS, RESUME_TOKEN_TTL_MS, generate_id,
     now_unix_ms,
 };
+use socket2::{SockRef, TcpKeepalive};
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
+use std::future::Future;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tar::{Archive, Builder, EntryType, Header};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
@@ -43,6 +48,17 @@ pub fn bind_reusable_tcp_listener(addr: SocketAddr) -> io::Result<TcpListener> {
     socket.set_reuseaddr(true)?;
     socket.bind(addr)?;
     socket.listen(1024)
+}
+
+/// Enable `TCP_NODELAY` and TCP keepalive (10s idle, 3s interval) so Windows detects dead
+/// half-open peers quickly after sleep or cable unplug.
+pub fn configure_tcp_keepalive(stream: &TcpStream) {
+    let _ = stream.set_nodelay(true);
+    let sock_ref = SockRef::from(stream);
+    let keepalive = TcpKeepalive::new()
+        .with_time(Duration::from_secs(10))
+        .with_interval(Duration::from_secs(3));
+    let _ = sock_ref.set_tcp_keepalive(&keepalive);
 }
 
 /// Convert a local filesystem path to a Windows extended-length `\\?\` path when long,
@@ -87,6 +103,12 @@ pub fn to_windows_long_path(path: &Path) -> PathBuf {
     {
         path.to_path_buf()
     }
+}
+
+pub fn part_path_for(target: &Path) -> PathBuf {
+    let mut os = target.as_os_str().to_os_string();
+    os.push(".wiredrop.part");
+    PathBuf::from(os)
 }
 
 /// Strictly validate and sanitize a relative path from an untrusted tar entry or HTTP upload.
@@ -185,6 +207,118 @@ pub fn scan_folder_sync(root: &Path) -> io::Result<FolderStats> {
     })
 }
 
+fn path_to_tar_slash_string(path: &Path) -> String {
+    path.components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Walk `source_root` and produce the exact file manifest (`rel_path` + `size`) used for
+/// skip-before-send resume.
+pub fn collect_manifest_sync(
+    source_root: &Path,
+    archive_root_name: &str,
+) -> io::Result<(Vec<ManifestFile>, u64)> {
+    let clean_root_name = sanitize_relative_path(archive_root_name)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    if clean_root_name.as_os_str().is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Folder name cannot be empty",
+        ));
+    }
+
+    let long_source = to_windows_long_path(source_root);
+    let root_meta = fs::symlink_metadata(&long_source)?;
+    let mut files = Vec::new();
+    let mut total_bytes = 0u64;
+
+    if root_meta.is_file() {
+        let len = root_meta.len();
+        files.push(ManifestFile {
+            rel_path: path_to_tar_slash_string(&clean_root_name),
+            size: len,
+        });
+        return Ok((files, len));
+    }
+    if !root_meta.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Selected path is neither a file nor a directory",
+        ));
+    }
+
+    let mut stack = vec![(long_source, clean_root_name)];
+    while let Some((dir_fs, dir_rel)) = stack.pop() {
+        let mut children: Vec<(PathBuf, PathBuf, fs::Metadata)> = Vec::new();
+        for entry_res in fs::read_dir(&dir_fs)? {
+            let entry = entry_res?;
+            let child_fs = to_windows_long_path(&entry.path());
+            let md = fs::symlink_metadata(&child_fs)?;
+            if md.file_type().is_symlink() {
+                continue;
+            }
+            let child_rel = dir_rel.join(entry.file_name());
+            children.push((child_fs, child_rel, md));
+        }
+        children.sort_by(|a, b| a.1.cmp(&b.1));
+
+        for (child_fs, child_rel, md) in children {
+            if md.is_dir() {
+                stack.push((child_fs, child_rel));
+            } else if md.is_file() {
+                let len = md.len();
+                total_bytes += len;
+                files.push(ManifestFile {
+                    rel_path: path_to_tar_slash_string(&child_rel),
+                    size: len,
+                });
+            }
+        }
+    }
+
+    Ok((files, total_bytes))
+}
+
+/// Compare an incoming manifest against `dest_root` on disk, returning only files that are
+/// missing or have a mismatched size (incomplete `.wiredrop.part` files are never counted).
+pub fn check_manifest_against_dest_sync(
+    dest_root: &Path,
+    files: &[ManifestFile],
+) -> io::Result<ManifestResponse> {
+    let mut needed_files = Vec::new();
+    let mut already_present_files = 0u64;
+    let mut already_present_bytes = 0u64;
+
+    for mf in files {
+        let rel = sanitize_relative_path(&mf.rel_path)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let target = dest_root.join(&rel);
+        let long_target = to_windows_long_path(&target);
+        if let Ok(md) = fs::metadata(&long_target) {
+            if md.is_file() && md.len() == mf.size {
+                already_present_files += 1;
+                already_present_bytes += mf.size;
+                continue;
+            }
+        }
+        needed_files.push(mf.rel_path.clone());
+    }
+
+    Ok(ManifestResponse {
+        needed_files,
+        already_present_files,
+        already_present_bytes,
+    })
+}
+
 struct CountingReader<'a, R: Read> {
     inner: R,
     transfer: Option<&'a ActiveTransferState>,
@@ -210,16 +344,6 @@ impl<'a, R: Read> Read for CountingReader<'a, R> {
     }
 }
 
-fn path_to_tar_slash_string(path: &Path) -> String {
-    path.components()
-        .filter_map(|c| match c {
-            Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
-            _ => None,
-        })
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
 /// Stream an uncompressed tar archive of `source_root` (wrapped under `archive_root_name`)
 /// directly into `writer`.
 pub fn write_folder_tar_sync<W: Write>(
@@ -227,6 +351,18 @@ pub fn write_folder_tar_sync<W: Write>(
     archive_root_name: &str,
     writer: W,
     transfer: Option<&ActiveTransferState>,
+) -> io::Result<()> {
+    write_folder_tar_filtered_sync(source_root, archive_root_name, writer, transfer, None)
+}
+
+/// Stream an uncompressed tar archive containing only files in `only_files` (if `Some`),
+/// while preserving directory entries.
+pub fn write_folder_tar_filtered_sync<W: Write>(
+    source_root: &Path,
+    archive_root_name: &str,
+    writer: W,
+    transfer: Option<&ActiveTransferState>,
+    only_files: Option<&HashSet<String>>,
 ) -> io::Result<()> {
     let clean_root_name = sanitize_relative_path(archive_root_name)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
@@ -244,12 +380,15 @@ pub fn write_folder_tar_sync<W: Write>(
 
     if root_meta.is_file() {
         let rel = path_to_tar_slash_string(&clean_root_name);
-        if let Some(t) = transfer {
-            t.try_set_current_file(&rel);
-        }
-        append_single_file(&mut builder, &long_source, &rel, &root_meta, transfer)?;
-        if let Some(t) = transfer {
-            t.inc_files_completed();
+        let should_send = only_files.map(|s| s.contains(&rel)).unwrap_or(true);
+        if should_send {
+            if let Some(t) = transfer {
+                t.try_set_current_file(&rel);
+            }
+            append_single_file(&mut builder, &long_source, &rel, &root_meta, transfer)?;
+            if let Some(t) = transfer {
+                t.inc_files_completed();
+            }
         }
         builder.finish()?;
         builder.into_inner()?.flush()?;
@@ -291,6 +430,10 @@ pub fn write_folder_tar_sync<W: Write>(
                 append_dir_entry(&mut builder, &tar_name, &md)?;
                 stack.push((child_fs, child_rel));
             } else if md.is_file() {
+                let should_send = only_files.map(|s| s.contains(&tar_name)).unwrap_or(true);
+                if !should_send {
+                    continue;
+                }
                 if let Some(t) = transfer {
                     t.try_set_current_file(&tar_name);
                 }
@@ -364,8 +507,23 @@ fn ensure_dir_cached(dir: &Path, cache: &mut HashSet<PathBuf>) -> io::Result<()>
     Ok(())
 }
 
-/// Extract an incoming tar stream into `dest_root` with path traversal protection,
-/// Windows long-path support, and `ConflictMode` handling.
+fn promote_part_file(long_part: &Path, long_target: &Path) -> io::Result<()> {
+    if let Ok(existing) = fs::metadata(long_target) {
+        let mut perms = existing.permissions();
+        if perms.readonly() {
+            perms.set_readonly(false);
+            let _ = fs::set_permissions(long_target, perms);
+        }
+    }
+    if fs::rename(long_part, long_target).is_err() {
+        let _ = fs::remove_file(long_target);
+        fs::rename(long_part, long_target)?;
+    }
+    Ok(())
+}
+
+/// Extract an incoming tar stream into `dest_root` atomically via `.wiredrop.part` files,
+/// with path traversal protection, Windows long-path support, and `ConflictMode` handling.
 pub fn extract_tar_stream_sync<R: Read>(
     reader: R,
     dest_root: &Path,
@@ -448,23 +606,20 @@ pub fn extract_tar_stream_sync<R: Read>(
             }
         }
 
-        if let Ok(existing) = fs::metadata(&long_target) {
-            let mut perms = existing.permissions();
-            if perms.readonly() {
-                perms.set_readonly(false);
-                let _ = fs::set_permissions(&long_target, perms);
-            }
-        }
+        let part_path = part_path_for(&target_path);
+        let long_part = to_windows_long_path(&part_path);
 
         let mut out_file = OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(true)
-            .open(&long_target)?;
+            .open(&long_part)?;
 
+        let mut entry_bytes_written = 0u64;
         loop {
             if let Some(t) = transfer {
                 if t.is_cancelled() {
+                    drop(out_file);
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
                         "Transfer cancelled",
@@ -476,12 +631,26 @@ pub fn extract_tar_stream_sync<R: Read>(
                 break;
             }
             out_file.write_all(&scratch[..n])?;
+            entry_bytes_written += n as u64;
             bytes_written += n as u64;
             if let Some(t) = transfer {
                 t.add_bytes(n as u64);
             }
         }
         out_file.flush()?;
+        drop(out_file);
+
+        if entry_bytes_written != entry_size {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                format!(
+                    "Incomplete file '{}': wrote {entry_bytes_written} of {entry_size} bytes",
+                    rel_display
+                ),
+            ));
+        }
+
+        promote_part_file(&long_part, &long_target)?;
 
         files_written += 1;
         if let Some(t) = transfer {
@@ -496,39 +665,125 @@ pub fn extract_tar_stream_sync<R: Read>(
     })
 }
 
+async fn io_cancellable<F, T>(
+    fut: F,
+    cancel_rx: Option<&mut watch::Receiver<bool>>,
+    timeout_secs: u64,
+    op_label: &str,
+) -> io::Result<T>
+where
+    F: Future<Output = io::Result<T>>,
+{
+    if let Some(rx) = cancel_rx {
+        if *rx.borrow() {
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "Transfer cancelled",
+            ));
+        }
+        tokio::select! {
+            _ = rx.changed() => {
+                Err(io::Error::new(io::ErrorKind::Interrupted, "Transfer cancelled"))
+            }
+            res = tokio::time::timeout(Duration::from_secs(timeout_secs), fut) => {
+                match res {
+                    Ok(inner) => inner,
+                    Err(_) => Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        format!("{op_label} timed out after {timeout_secs}s (link stalled)"),
+                    )),
+                }
+            }
+        }
+    } else {
+        match tokio::time::timeout(Duration::from_secs(timeout_secs), fut).await {
+            Ok(inner) => inner,
+            Err(_) => Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("{op_label} timed out after {timeout_secs}s (link stalled)"),
+            )),
+        }
+    }
+}
+
 pub async fn write_json_frame<W: AsyncWrite + Unpin, T: serde::Serialize>(
     writer: &mut W,
     msg: &T,
 ) -> io::Result<()> {
+    write_json_frame_cancellable(writer, msg, None, MAX_HEADER_BYTES).await
+}
+
+pub async fn write_json_frame_cancellable<W: AsyncWrite + Unpin, T: serde::Serialize>(
+    writer: &mut W,
+    msg: &T,
+    mut cancel_rx: Option<&mut watch::Receiver<bool>>,
+    max_bytes: usize,
+) -> io::Result<()> {
     let payload = serde_json::to_vec(msg)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
-    if payload.len() > MAX_HEADER_BYTES {
+    if payload.len() > max_bytes {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "JSON frame exceeds maximum allowed size",
         ));
     }
     let len_bytes = (payload.len() as u32).to_be_bytes();
-    writer.write_all(&len_bytes).await?;
-    writer.write_all(&payload).await?;
-    writer.flush().await?;
-    Ok(())
+    io_cancellable(
+        async {
+            writer.write_all(&len_bytes).await?;
+            writer.write_all(&payload).await?;
+            writer.flush().await
+        },
+        cancel_rx.as_deref_mut(),
+        IDLE_IO_TIMEOUT_SECS,
+        "Socket write",
+    )
+    .await
 }
 
 pub async fn read_json_frame<R: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
     reader: &mut R,
 ) -> io::Result<T> {
+    read_json_frame_cancellable(reader, None, MAX_HEADER_BYTES, IDLE_IO_TIMEOUT_SECS).await
+}
+
+pub async fn read_json_frame_cancellable<R: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
+    reader: &mut R,
+    mut cancel_rx: Option<&mut watch::Receiver<bool>>,
+    max_bytes: usize,
+    timeout_secs: u64,
+) -> io::Result<T> {
     let mut len_buf = [0u8; 4];
-    reader.read_exact(&mut len_buf).await?;
+    io_cancellable(
+        async {
+            reader.read_exact(&mut len_buf).await?;
+            Ok(())
+        },
+        cancel_rx.as_deref_mut(),
+        timeout_secs,
+        "Socket read",
+    )
+    .await?;
+
     let len = u32::from_be_bytes(len_buf) as usize;
-    if len == 0 || len > MAX_HEADER_BYTES {
+    if len == 0 || len > max_bytes {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("Invalid JSON frame length: {len}"),
         ));
     }
     let mut payload = vec![0u8; len];
-    reader.read_exact(&mut payload).await?;
+    io_cancellable(
+        async {
+            reader.read_exact(&mut payload).await?;
+            Ok(())
+        },
+        cancel_rx,
+        IDLE_IO_TIMEOUT_SECS,
+        "Socket read",
+    )
+    .await?;
+
     serde_json::from_slice(&payload)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("Invalid JSON frame: {e}")))
 }
@@ -554,15 +809,32 @@ pub async fn read_optional_json_frame<R: AsyncRead + Unpin, T: serde::de::Deseri
         ));
     }
     let mut payload = vec![0u8; len];
-    reader.read_exact(&mut payload).await?;
+    io_cancellable(
+        async {
+            reader.read_exact(&mut payload).await?;
+            Ok(())
+        },
+        None,
+        IDLE_IO_TIMEOUT_SECS,
+        "Handshake read",
+    )
+    .await?;
     let val = serde_json::from_slice(&payload)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("Invalid JSON frame: {e}")))?;
     Ok(Some(val))
 }
 
 pub async fn write_session_end<W: AsyncWrite + Unpin>(writer: &mut W) -> io::Result<()> {
-    writer.write_all(&0u32.to_be_bytes()).await?;
-    writer.flush().await
+    io_cancellable(
+        async {
+            writer.write_all(&0u32.to_be_bytes()).await?;
+            writer.flush().await
+        },
+        None,
+        IDLE_IO_TIMEOUT_SECS,
+        "Session end write",
+    )
+    .await
 }
 
 pub async fn write_chunked_tar_from_duplex<W: AsyncWrite + Unpin>(
@@ -570,6 +842,7 @@ pub async fn write_chunked_tar_from_duplex<W: AsyncWrite + Unpin>(
     writer: &mut W,
     transfer: Option<&ActiveTransferState>,
 ) -> io::Result<()> {
+    let mut cancel_rx = transfer.map(|t| t.subscribe_cancel());
     let mut buf = vec![0u8; 256 * 1024];
     loop {
         if let Some(t) = transfer {
@@ -580,15 +853,37 @@ pub async fn write_chunked_tar_from_duplex<W: AsyncWrite + Unpin>(
                 ));
             }
         }
-        let n = duplex_rx.read(&mut buf).await?;
+        let n = io_cancellable(
+            duplex_rx.read(&mut buf),
+            cancel_rx.as_mut(),
+            IDLE_IO_TIMEOUT_SECS,
+            "Tar producer read",
+        )
+        .await?;
         if n == 0 {
             break;
         }
-        writer.write_all(&(n as u32).to_be_bytes()).await?;
-        writer.write_all(&buf[..n]).await?;
+        io_cancellable(
+            async {
+                writer.write_all(&(n as u32).to_be_bytes()).await?;
+                writer.write_all(&buf[..n]).await
+            },
+            cancel_rx.as_mut(),
+            IDLE_IO_TIMEOUT_SECS,
+            "TCP chunk write",
+        )
+        .await?;
     }
-    writer.write_all(&0u32.to_be_bytes()).await?;
-    writer.flush().await?;
+    io_cancellable(
+        async {
+            writer.write_all(&0u32.to_be_bytes()).await?;
+            writer.flush().await
+        },
+        cancel_rx.as_mut(),
+        IDLE_IO_TIMEOUT_SECS,
+        "TCP EOF flush",
+    )
+    .await?;
     Ok(())
 }
 
@@ -597,6 +892,7 @@ async fn read_chunked_tar_to_duplex<R: AsyncRead + Unpin>(
     duplex_tx: &mut tokio::io::DuplexStream,
     transfer: &ActiveTransferState,
 ) -> io::Result<()> {
+    let mut cancel_rx = transfer.subscribe_cancel();
     let mut buf = vec![0u8; 256 * 1024];
     loop {
         if transfer.is_cancelled() {
@@ -606,7 +902,17 @@ async fn read_chunked_tar_to_duplex<R: AsyncRead + Unpin>(
             ));
         }
         let mut len_buf = [0u8; 4];
-        reader.read_exact(&mut len_buf).await?;
+        io_cancellable(
+            async {
+                reader.read_exact(&mut len_buf).await?;
+                Ok(())
+            },
+            Some(&mut cancel_rx),
+            IDLE_IO_TIMEOUT_SECS,
+            "TCP chunk header read",
+        )
+        .await?;
+
         let mut remaining = u32::from_be_bytes(len_buf) as usize;
         if remaining == 0 {
             break;
@@ -619,14 +925,26 @@ async fn read_chunked_tar_to_duplex<R: AsyncRead + Unpin>(
         }
         while remaining > 0 {
             let to_read = remaining.min(buf.len());
-            let n = reader.read(&mut buf[..to_read]).await?;
+            let n = io_cancellable(
+                reader.read(&mut buf[..to_read]),
+                Some(&mut cancel_rx),
+                IDLE_IO_TIMEOUT_SECS,
+                "TCP chunk payload read",
+            )
+            .await?;
             if n == 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
                     "Unexpected EOF inside tar chunk",
                 ));
             }
-            duplex_tx.write_all(&buf[..n]).await?;
+            io_cancellable(
+                duplex_tx.write_all(&buf[..n]),
+                Some(&mut cancel_rx),
+                IDLE_IO_TIMEOUT_SECS,
+                "Duplex extract pipe write",
+            )
+            .await?;
             remaining -= n;
         }
     }
@@ -642,6 +960,7 @@ pub async fn send_folder_to_peer(
     folder_path: PathBuf,
     conflict_mode: ConflictMode,
 ) -> Result<TransferResult, String> {
+    let _awake = KeepAwakeGuard::acquire();
     let mut stream = connect_mode_b(peer_addr).await?;
 
     let res = send_one_folder_on_stream(
@@ -650,6 +969,7 @@ pub async fn send_folder_to_peer(
         peer_label,
         &folder_path,
         conflict_mode,
+        None,
         None,
     )
     .await;
@@ -666,6 +986,7 @@ pub async fn send_one_folder_on_stream(
     folder_path: &Path,
     conflict_mode: ConflictMode,
     precomputed_stats: Option<(String, u64, u64)>,
+    resume_token: Option<String>,
 ) -> Result<TransferResult, String> {
     let transfer_id = generate_id("tx");
     let (folder_name, known_bytes, known_files) = match precomputed_stats {
@@ -683,11 +1004,7 @@ pub async fn send_one_folder_on_stream(
     let transfer = Arc::new(ActiveTransferState::new(
         transfer_id.clone(),
         TransferDirection::Send,
-        if known_files > 0 {
-            TransferPhase::WaitingAccept
-        } else {
-            TransferPhase::Scanning
-        },
+        TransferPhase::Scanning,
         peer_label,
         folder_name.clone(),
         known_bytes,
@@ -695,14 +1012,14 @@ pub async fn send_one_folder_on_stream(
     ));
     state.register_active_transfer(Arc::clone(&transfer)).await;
 
-    let res = send_one_folder_inner(
+    let res = send_one_folder_on_existing_state(
         state,
         &transfer,
         stream,
         folder_path,
         &folder_name,
         conflict_mode,
-        known_files > 0,
+        resume_token,
     )
     .await;
 
@@ -730,53 +1047,113 @@ pub async fn send_one_folder_on_stream(
     res
 }
 
-async fn send_one_folder_inner(
+async fn send_one_folder_on_existing_state(
     state: &Arc<AppState>,
     transfer: &Arc<ActiveTransferState>,
     stream: &mut TcpStream,
     folder_path: &Path,
     folder_name: &str,
     conflict_mode: ConflictMode,
-    has_stats: bool,
+    resume_token: Option<String>,
 ) -> Result<TransferResult, String> {
-    if !has_stats {
-        let scan_path = folder_path.to_path_buf();
-        let stats = tokio::task::spawn_blocking(move || scan_folder_sync(&scan_path))
+    if transfer.is_cancelled() {
+        return Err("Transfer cancelled".to_string());
+    }
+
+    transfer.set_phase(TransferPhase::Scanning).await;
+    transfer.reset_progress_for_attempt().await;
+    transfer.clear_error().await;
+
+    let scan_path = folder_path.to_path_buf();
+    let name_for_scan = folder_name.to_string();
+
+    let (manifest_opt, total_files, total_bytes) =
+        if matches!(conflict_mode, ConflictMode::SkipIdentical) {
+            let (files, bytes) = tokio::task::spawn_blocking(move || {
+                collect_manifest_sync(&scan_path, &name_for_scan)
+            })
             .await
             .map_err(|e| format!("Scan task failed: {e}"))?
             .map_err(|e| format!("Failed to scan folder: {e}"))?;
-        transfer.total_bytes.store(stats.total_bytes, Ordering::Relaxed);
-        transfer.total_files.store(stats.total_files, Ordering::Relaxed);
-    }
+            let count = files.len() as u64;
+            (Some(files), count, bytes)
+        } else {
+            let stats = tokio::task::spawn_blocking(move || scan_folder_sync(&scan_path))
+                .await
+                .map_err(|e| format!("Scan task failed: {e}"))?
+                .map_err(|e| format!("Failed to scan folder: {e}"))?;
+            (None, stats.total_files, stats.total_bytes)
+        };
 
+    transfer.total_bytes.store(total_bytes, Ordering::Relaxed);
+    transfer.total_files.store(total_files, Ordering::Relaxed);
     transfer.set_phase(TransferPhase::WaitingAccept).await;
 
+    let has_manifest = manifest_opt.as_ref().map(|m| !m.is_empty()).unwrap_or(false);
     let header = TransferHeader {
         transfer_id: transfer.transfer_id.clone(),
         sender_hostname: state.hostname.clone(),
         folder_name: folder_name.to_string(),
-        total_bytes: transfer.total_bytes.load(Ordering::Relaxed),
-        total_files: transfer.total_files.load(Ordering::Relaxed),
+        total_bytes,
+        total_files,
         conflict_mode,
+        resume_token,
+        has_manifest,
     };
 
-    write_json_frame(stream, &header)
+    let mut cancel_rx = transfer.subscribe_cancel();
+    write_json_frame_cancellable(stream, &header, Some(&mut cancel_rx), MAX_HEADER_BYTES)
         .await
         .map_err(|e| format!("Failed to send handshake header: {e}"))?;
 
-    let decision: TransferDecision = tokio::time::timeout(
-        Duration::from_secs(300),
-        read_json_frame(stream),
-    )
-    .await
-    .map_err(|_| "Timed out waiting for peer to accept transfer".to_string())?
-    .map_err(|e| format!("Failed to read peer decision: {e}"))?;
+    let decision: TransferDecision =
+        read_json_frame_cancellable(stream, Some(&mut cancel_rx), MAX_HEADER_BYTES, 300)
+            .await
+            .map_err(|e| {
+                if e.kind() == io::ErrorKind::Interrupted {
+                    "Transfer cancelled".to_string()
+                } else if e.kind() == io::ErrorKind::TimedOut {
+                    "Timed out waiting for peer to accept transfer".to_string()
+                } else {
+                    format!("Failed to read peer decision: {e}")
+                }
+            })?;
 
     if !decision.accepted {
         return Err(format!(
             "Declined by peer: {}",
             decision.reason.unwrap_or_else(|| "User declined".to_string())
         ));
+    }
+
+    let mut needed_set: Option<HashSet<String>> = None;
+    if let Some(manifest) = manifest_opt {
+        if !manifest.is_empty() {
+            write_json_frame_cancellable(
+                stream,
+                &manifest,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+            )
+            .await
+            .map_err(|e| format!("Failed sending resume manifest: {e}"))?;
+
+            let resp: ManifestResponse = read_json_frame_cancellable(
+                stream,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+                60,
+            )
+            .await
+            .map_err(|e| format!("Failed reading resume manifest response: {e}"))?;
+
+            if resp.already_present_files > 0 || resp.already_present_bytes > 0 {
+                transfer
+                    .apply_resume_baseline(resp.already_present_files, resp.already_present_bytes)
+                    .await;
+            }
+            needed_set = Some(resp.needed_files.into_iter().collect());
+        }
     }
 
     transfer.set_phase(TransferPhase::Active).await;
@@ -790,7 +1167,13 @@ async fn send_one_folder_inner(
     let tar_handle = tokio::task::spawn_blocking(move || {
         let sync_bridge = SyncIoBridge::new(duplex_tx);
         let buf_writer = BufWriter::with_capacity(IO_BUFFER_SIZE, sync_bridge);
-        write_folder_tar_sync(&src_clone, &name_clone, buf_writer, Some(&transfer_clone))
+        write_folder_tar_filtered_sync(
+            &src_clone,
+            &name_clone,
+            buf_writer,
+            Some(&transfer_clone),
+            needed_set.as_ref(),
+        )
     });
 
     let mut async_writer = tokio::io::BufWriter::with_capacity(IO_BUFFER_SIZE, stream);
@@ -802,22 +1185,36 @@ async fn send_one_folder_inner(
         .await
         .map_err(|e| format!("Tar builder task panicked: {e}"))?;
 
-    tar_res.map_err(|e| format!("Failed building tar stream: {e}"))?;
+    if transfer.is_cancelled() {
+        return Err("Transfer cancelled".to_string());
+    }
     write_res.map_err(|e| format!("TCP write error: {e}"))?;
+    tar_res.map_err(|e| format!("Failed building tar stream: {e}"))?;
 
-    let result: TransferResult = tokio::time::timeout(
-        Duration::from_secs(60),
-        read_json_frame(stream_ref),
+    let result: TransferResult = read_json_frame_cancellable(
+        stream_ref,
+        Some(&mut cancel_rx),
+        MAX_HEADER_BYTES,
+        IDLE_IO_TIMEOUT_SECS.max(60),
     )
     .await
-    .map_err(|_| "Timed out waiting for peer confirmation".to_string())?
     .map_err(|e| format!("Failed reading peer confirmation: {e}"))?;
 
     Ok(result)
 }
 
+fn is_recoverable_network_error(err: &str) -> bool {
+    let lower = err.to_lowercase();
+    !(lower.contains("cancelled")
+        || lower.contains("declined")
+        || lower.contains("does not exist")
+        || lower.contains("path traversal")
+        || lower.contains("cannot be empty")
+        || lower.contains("invalid"))
+}
+
 /// Persistent queue worker that sends queued folders sequentially on one persistent TCP
-/// connection per peer.
+/// connection per peer, with automatic reconnect & fast manifest resume on sleep/drop.
 pub async fn run_queue_worker(state: Arc<AppState>, mut shutdown_rx: watch::Receiver<bool>) {
     let mut persistent_conn: Option<(SocketAddr, TcpStream)> = None;
 
@@ -839,7 +1236,6 @@ pub async fn run_queue_worker(state: Arc<AppState>, mut shutdown_rx: watch::Rece
         };
 
         let Some(item) = next_item else {
-            // Queue drained: close any open persistent session cleanly
             if let Some((_, mut stream)) = persistent_conn.take() {
                 let _ = write_session_end(&mut stream).await;
             }
@@ -857,54 +1253,199 @@ pub async fn run_queue_worker(state: Arc<AppState>, mut shutdown_rx: watch::Rece
         };
         let target_addr = SocketAddr::new(ip, item.peer_port);
 
-        // Reuse open connection only if it targets the same peer
-        let mut stream = match persistent_conn.take() {
-            Some((addr, s)) if addr == target_addr => s,
-            Some((_, mut old_stream)) => {
-                let _ = write_session_end(&mut old_stream).await;
-                match connect_mode_b(target_addr).await {
-                    Ok(s) => s,
-                    Err(err) => {
-                        record_failed_queue_item(&state, &item, err).await;
-                        continue;
+        let _awake = KeepAwakeGuard::acquire();
+        let transfer_id = generate_id("tx");
+        let transfer = Arc::new(ActiveTransferState::new(
+            transfer_id.clone(),
+            TransferDirection::Send,
+            TransferPhase::Scanning,
+            item.peer_label.clone(),
+            item.folder_name.clone(),
+            item.total_bytes,
+            item.total_files,
+        ));
+        state.register_active_transfer(Arc::clone(&transfer)).await;
+
+        let resume_token = if item.resume_token.is_empty() {
+            generate_id("res")
+        } else {
+            item.resume_token.clone()
+        };
+
+        let started_retries_at = Instant::now();
+        let mut attempt = 0u32;
+        let mut cancel_rx = transfer.subscribe_cancel();
+
+        loop {
+            if *shutdown_rx.borrow() || transfer.is_cancelled() {
+                transfer.set_error("Transfer cancelled".to_string()).await;
+                break;
+            }
+
+            let mut stream = match persistent_conn.take() {
+                Some((addr, s)) if addr == target_addr => s,
+                Some((_, mut old_stream)) => {
+                    let _ = write_session_end(&mut old_stream).await;
+                    match connect_mode_b(target_addr).await {
+                        Ok(s) => s,
+                        Err(err) => {
+                            if !handle_reconnect_wait(
+                                &transfer,
+                                &err,
+                                attempt,
+                                started_retries_at,
+                                &mut cancel_rx,
+                                &mut shutdown_rx,
+                            )
+                            .await
+                            {
+                                break;
+                            }
+                            attempt += 1;
+                            continue;
+                        }
                     }
                 }
-            }
-            None => match connect_mode_b(target_addr).await {
-                Ok(s) => s,
-                Err(err) => {
-                    record_failed_queue_item(&state, &item, err).await;
-                    continue;
+                None => match connect_mode_b(target_addr).await {
+                    Ok(s) => s,
+                    Err(err) => {
+                        if !handle_reconnect_wait(
+                            &transfer,
+                            &err,
+                            attempt,
+                            started_retries_at,
+                            &mut cancel_rx,
+                            &mut shutdown_rx,
+                        )
+                        .await
+                        {
+                            break;
+                        }
+                        attempt += 1;
+                        continue;
+                    }
+                },
+            };
+
+            let effective_conflict = if attempt == 0 {
+                item.conflict_mode
+            } else {
+                ConflictMode::SkipIdentical
+            };
+
+            let res = send_one_folder_on_existing_state(
+                &state,
+                &transfer,
+                &mut stream,
+                Path::new(&item.folder_path),
+                &item.folder_name,
+                effective_conflict,
+                Some(resume_token.clone()),
+            )
+            .await;
+
+            match res {
+                Ok(result) if result.ok => {
+                    transfer.clear_error().await;
+                    transfer.set_phase(TransferPhase::Completed).await;
+                    persistent_conn = Some((target_addr, stream));
+                    break;
                 }
-            },
-        };
+                Ok(result) => {
+                    let _ = stream.shutdown().await;
+                    let msg = result
+                        .error
+                        .clone()
+                        .unwrap_or_else(|| "Peer reported transfer failure".to_string());
+                    if is_recoverable_network_error(&msg)
+                        && handle_reconnect_wait(
+                            &transfer,
+                            &msg,
+                            attempt,
+                            started_retries_at,
+                            &mut cancel_rx,
+                            &mut shutdown_rx,
+                        )
+                        .await
+                    {
+                        attempt += 1;
+                        continue;
+                    }
+                    transfer.set_error(msg).await;
+                    break;
+                }
+                Err(err) => {
+                    let _ = stream.shutdown().await;
+                    if err.contains("Declined") {
+                        transfer.set_phase(TransferPhase::Declined).await;
+                        break;
+                    }
+                    if is_recoverable_network_error(&err)
+                        && !transfer.is_cancelled()
+                        && handle_reconnect_wait(
+                            &transfer,
+                            &err,
+                            attempt,
+                            started_retries_at,
+                            &mut cancel_rx,
+                            &mut shutdown_rx,
+                        )
+                        .await
+                    {
+                        attempt += 1;
+                        continue;
+                    }
+                    transfer.set_error(err).await;
+                    break;
+                }
+            }
+        }
 
-        let precomputed = if item.total_files > 0 {
-            Some((item.folder_name.clone(), item.total_bytes, item.total_files))
-        } else {
-            None
-        };
+        state.finish_active_transfer(&transfer_id).await;
+    }
+}
 
-        let res = send_one_folder_on_stream(
-            &state,
-            &mut stream,
-            item.peer_label.clone(),
-            Path::new(&item.folder_path),
-            item.conflict_mode,
-            precomputed,
-        )
+async fn handle_reconnect_wait(
+    transfer: &Arc<ActiveTransferState>,
+    err: &str,
+    attempt: u32,
+    started_at: Instant,
+    cancel_rx: &mut watch::Receiver<bool>,
+    shutdown_rx: &mut watch::Receiver<bool>,
+) -> bool {
+    if transfer.is_cancelled() || *shutdown_rx.borrow() {
+        transfer.set_error("Transfer cancelled".to_string()).await;
+        return false;
+    }
+    if started_at.elapsed() >= Duration::from_secs(RECONNECT_MAX_DURATION_SECS) {
+        transfer
+            .set_error(format!("Connection lost (gave up after 10m): {err}"))
+            .await;
+        return false;
+    }
+
+    transfer
+        .set_reconnect_status(format!(
+            "Connection interrupted — retrying in {}s (attempt {})...",
+            RECONNECT_RETRY_INTERVAL_SECS,
+            attempt + 1
+        ))
         .await;
 
-        if res.is_ok() {
-            // Keep connection alive for the next folder in queue
-            persistent_conn = Some((target_addr, stream));
-        } else {
-            let _ = stream.shutdown().await;
+    tokio::select! {
+        _ = tokio::time::sleep(Duration::from_secs(RECONNECT_RETRY_INTERVAL_SECS)) => true,
+        _ = cancel_rx.changed() => {
+            transfer.set_error("Transfer cancelled".to_string()).await;
+            false
+        }
+        _ = shutdown_rx.changed() => {
+            transfer.set_error("Shutting down".to_string()).await;
+            false
         }
     }
 }
 
-async fn connect_mode_b(addr: SocketAddr) -> Result<TcpStream, String> {
+pub async fn connect_mode_b(addr: SocketAddr) -> Result<TcpStream, String> {
     let stream = tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(addr))
         .await
         .map_err(|_| {
@@ -919,27 +1460,11 @@ async fn connect_mode_b(addr: SocketAddr) -> Result<TcpStream, String> {
                 addr.port()
             )
         })?;
-    let _ = stream.set_nodelay(true);
+    configure_tcp_keepalive(&stream);
     Ok(stream)
 }
 
-async fn record_failed_queue_item(state: &Arc<AppState>, item: &QueuedFolderItem, err: String) {
-    let tid = generate_id("tx");
-    let t = Arc::new(ActiveTransferState::new(
-        tid.clone(),
-        TransferDirection::Send,
-        TransferPhase::Failed,
-        item.peer_label.clone(),
-        item.folder_name.clone(),
-        item.total_bytes,
-        item.total_files,
-    ));
-    t.set_error(err).await;
-    state.register_active_transfer(t).await;
-    state.finish_active_transfer(&tid).await;
-}
-
-/// Run Mode B TCP listener on `0.0.0.0:port` with `SO_REUSEADDR`.
+/// Run Mode B TCP listener on `0.0.0.0:port`.
 pub async fn run_mode_b_receiver(state: Arc<AppState>, mut shutdown_rx: watch::Receiver<bool>) {
     let bind_addr = SocketAddr::from(([0, 0, 0, 0], state.mode_b_port));
     let listener = match bind_reusable_tcp_listener(bind_addr) {
@@ -977,7 +1502,7 @@ pub async fn handle_incoming_tcp_connection(
     remote_addr: SocketAddr,
     mut shutdown_rx: watch::Receiver<bool>,
 ) -> Result<TransferResult, String> {
-    let _ = stream.set_nodelay(true);
+    configure_tcp_keepalive(&stream);
     let mut session_accepted = false;
     let mut last_result: Option<TransferResult> = None;
 
@@ -998,6 +1523,8 @@ pub async fn handle_incoming_tcp_connection(
             break;
         };
 
+        let _awake = KeepAwakeGuard::acquire();
+
         let transfer_id = if header.transfer_id.is_empty() {
             generate_id("rx")
         } else {
@@ -1016,7 +1543,16 @@ pub async fn handle_incoming_tcp_connection(
         ));
         state.register_active_transfer(Arc::clone(&transfer)).await;
 
-        let accepted = if session_accepted || state.auto_accept.load(Ordering::Relaxed) {
+        let token_preaccepted = if let Some(ref tok) = header.resume_token {
+            let now = now_unix_ms();
+            let mut tokens = state.accepted_resume_tokens.lock().await;
+            tokens.retain(|_, exp| *exp > now);
+            tokens.get(tok).map(|exp| *exp > now).unwrap_or(false)
+        } else {
+            false
+        };
+
+        let accepted = if session_accepted || token_preaccepted || state.auto_accept.load(Ordering::Relaxed) {
             true
         } else {
             let (tx, rx) = oneshot::channel();
@@ -1051,6 +1587,13 @@ pub async fn handle_incoming_tcp_connection(
                 pending.remove(&transfer_id);
             }
 
+            if decision_wait {
+                if let Some(ref tok) = header.resume_token {
+                    let mut tokens = state.accepted_resume_tokens.lock().await;
+                    tokens.insert(tok.clone(), now_unix_ms() + RESUME_TOKEN_TTL_MS);
+                }
+            }
+
             decision_wait
         };
 
@@ -1069,13 +1612,20 @@ pub async fn handle_incoming_tcp_connection(
         }
 
         session_accepted = true;
+        if let Some(ref tok) = header.resume_token {
+            let mut tokens = state.accepted_resume_tokens.lock().await;
+            tokens.insert(tok.clone(), now_unix_ms() + RESUME_TOKEN_TTL_MS);
+        }
 
-        if let Err(e) = write_json_frame(
+        let mut cancel_rx = transfer.subscribe_cancel();
+        if let Err(e) = write_json_frame_cancellable(
             &mut stream,
             &TransferDecision {
                 accepted: true,
                 reason: None,
             },
+            Some(&mut cancel_rx),
+            MAX_HEADER_BYTES,
         )
         .await
         {
@@ -1085,8 +1635,78 @@ pub async fn handle_incoming_tcp_connection(
             return Err(msg);
         }
 
-        transfer.set_phase(TransferPhase::Active).await;
         let dest_root = state.receive_dir.read().await.clone();
+        let mut manifest_skipped_files = 0u64;
+
+        if header.has_manifest && matches!(header.conflict_mode, ConflictMode::SkipIdentical) {
+            let manifest: Vec<ManifestFile> = match read_json_frame_cancellable(
+                &mut stream,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+                IDLE_IO_TIMEOUT_SECS,
+            )
+            .await
+            {
+                Ok(m) => m,
+                Err(e) => {
+                    let msg = format!("Failed reading resume manifest: {e}");
+                    transfer.set_error(msg.clone()).await;
+                    state.finish_active_transfer(&transfer_id).await;
+                    return Err(msg);
+                }
+            };
+
+            let dest_for_check = dest_root.clone();
+            let check_res = tokio::task::spawn_blocking(move || {
+                check_manifest_against_dest_sync(&dest_for_check, &manifest)
+            })
+            .await
+            .map_err(|e| format!("Manifest check panicked: {e}"))?
+            .map_err(|e| format!("Manifest path rejected: {e}"));
+
+            let resp = match check_res {
+                Ok(r) => r,
+                Err(msg) => {
+                    transfer.set_error(msg.clone()).await;
+                    let _ = write_json_frame(
+                        &mut stream,
+                        &TransferResult {
+                            ok: false,
+                            files_written: 0,
+                            files_skipped: 0,
+                            bytes_written: 0,
+                            error: Some(msg.clone()),
+                        },
+                    )
+                    .await;
+                    state.finish_active_transfer(&transfer_id).await;
+                    return Err(msg);
+                }
+            };
+
+            manifest_skipped_files = resp.already_present_files;
+            if resp.already_present_files > 0 || resp.already_present_bytes > 0 {
+                transfer
+                    .apply_resume_baseline(resp.already_present_files, resp.already_present_bytes)
+                    .await;
+            }
+
+            if let Err(e) = write_json_frame_cancellable(
+                &mut stream,
+                &resp,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+            )
+            .await
+            {
+                let msg = format!("Failed sending resume manifest ACK: {e}");
+                transfer.set_error(msg.clone()).await;
+                state.finish_active_transfer(&transfer_id).await;
+                return Err(msg);
+            }
+        }
+
+        transfer.set_phase(TransferPhase::Active).await;
 
         let (mut duplex_tx, duplex_rx) = tokio::io::duplex(DUPLEX_BUFFER_SIZE);
         let transfer_clone = Arc::clone(&transfer);
@@ -1114,7 +1734,7 @@ pub async fn handle_incoming_tcp_connection(
                 TransferResult {
                     ok: true,
                     files_written: stats.files_written,
-                    files_skipped: stats.files_skipped,
+                    files_skipped: stats.files_skipped + manifest_skipped_files,
                     bytes_written: stats.bytes_written,
                     error: None,
                 }
@@ -1125,7 +1745,7 @@ pub async fn handle_incoming_tcp_connection(
                 TransferResult {
                     ok: false,
                     files_written: 0,
-                    files_skipped: 0,
+                    files_skipped: manifest_skipped_files,
                     bytes_written: 0,
                     error: Some(msg),
                 }
@@ -1136,7 +1756,7 @@ pub async fn handle_incoming_tcp_connection(
                 TransferResult {
                     ok: false,
                     files_written: stats.files_written,
-                    files_skipped: stats.files_skipped,
+                    files_skipped: stats.files_skipped + manifest_skipped_files,
                     bytes_written: stats.bytes_written,
                     error: Some(msg),
                 }

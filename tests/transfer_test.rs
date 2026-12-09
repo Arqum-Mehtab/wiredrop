@@ -250,6 +250,8 @@ async fn mode_b_rejects_path_traversal_entries() {
         total_bytes: 4,
         total_files: 1,
         conflict_mode: ConflictMode::Overwrite,
+        resume_token: None,
+        has_manifest: false,
     };
     write_json_frame(&mut client, &header).await.unwrap();
     let decision: TransferDecision = read_json_frame(&mut client).await.unwrap();
@@ -534,6 +536,7 @@ async fn mode_b_persistent_queue_transfers_multiple_folders_on_one_connection() 
             total_files: 1,
             total_bytes: 13,
             conflict_mode: ConflictMode::Overwrite,
+            resume_token: "res-1".to_string(),
             added_at_unix_ms: 1,
         });
         q.push(QueuedFolderItem {
@@ -547,6 +550,7 @@ async fn mode_b_persistent_queue_transfers_multiple_folders_on_one_connection() 
             total_files: 1,
             total_bytes: 64 * 1024,
             conflict_mode: ConflictMode::Overwrite,
+            resume_token: "res-2".to_string(),
             added_at_unix_ms: 2,
         });
     }
@@ -648,4 +652,119 @@ async fn mode_b_pending_incoming_accept_completes_byte_for_byte() {
             sha256_file(&received_folder.join(rel)).unwrap()
         );
     }
+}
+
+#[tokio::test]
+async fn mode_b_manifest_skip_before_send_resumes_partial_folder() {
+    let tmp = TempDir::new().unwrap();
+    let src_base = tmp.path().join("src");
+    let dest_root = tmp.path().join("dest");
+    fs::create_dir_all(&src_base).unwrap();
+    fs::create_dir_all(&dest_root).unwrap();
+
+    let (src_root, expected_files) = build_test_dataset(&src_base);
+    let folder_name = src_root.file_name().unwrap().to_string_lossy().into_owned();
+    let dest_folder = dest_root.join(&folder_name);
+
+    // Pre-populate the first 2 files with identical sizes (using sentinel bytes on file 0
+    // to prove the sender skips reading/sending it and the receiver never rewrites it),
+    // plus 1 file with a mismatched size that MUST be replaced.
+    let sentinel0 = vec![b'S'; expected_files[0].1.len()];
+    let p0 = dest_folder.join(&expected_files[0].0);
+    fs::create_dir_all(p0.parent().unwrap()).unwrap();
+    fs::write(&p0, &sentinel0).unwrap();
+
+    let p1 = dest_folder.join(&expected_files[1].0);
+    fs::create_dir_all(p1.parent().unwrap()).unwrap();
+    fs::write(&p1, &expected_files[1].1).unwrap();
+
+    let p3 = dest_folder.join(&expected_files[3].0);
+    fs::create_dir_all(p3.parent().unwrap()).unwrap();
+    fs::write(&p3, b"partial-wrong-size").unwrap();
+
+    let recv_state = AppState::new(dest_root.clone());
+    recv_state.auto_accept.store(true, Ordering::Relaxed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let recv_clone = Arc::clone(&recv_state);
+    tokio::spawn(async move {
+        let (stream, remote) = listener.accept().await.unwrap();
+        let rx = recv_clone.shutdown_tx.subscribe();
+        let _ = handle_incoming_tcp_connection(recv_clone, stream, remote, rx).await;
+    });
+
+    let send_state = AppState::new(tmp.path().join("unused"));
+    let res = send_folder_to_peer(
+        send_state,
+        addr,
+        "ResumePeer".to_string(),
+        src_root.clone(),
+        ConflictMode::SkipIdentical,
+    )
+    .await
+    .expect("Partial resume transfer should succeed");
+
+    assert!(res.ok);
+    assert_eq!(res.files_skipped, 2);
+    assert_eq!(res.files_written, (expected_files.len() - 2) as u64);
+
+    // Pre-existing same-size file was skipped and never overwritten
+    assert_eq!(fs::read(&p0).unwrap(), sentinel0);
+
+    // Remaining files (including mismatched-size file 3) match SHA-256 byte-for-byte
+    for (rel, _) in expected_files.iter().skip(1) {
+        assert_eq!(
+            sha256_file(&src_root.join(rel)).unwrap(),
+            sha256_file(&dest_folder.join(rel)).unwrap()
+        );
+    }
+}
+
+#[test]
+fn mode_b_atomic_part_preserves_valid_file_on_interrupted_write() {
+    let tmp = TempDir::new().unwrap();
+    let src_dir = tmp.path().join("src_atomic");
+    let dest_root = tmp.path().join("dest_atomic");
+    fs::create_dir_all(&src_dir).unwrap();
+    fs::create_dir_all(&dest_root).unwrap();
+
+    let payload = vec![0xABu8; 64 * 1024];
+    fs::write(src_dir.join("archive.zip"), &payload).unwrap();
+
+    // 1. Complete extraction leaves zero .wiredrop.part files
+    let mut full_tar = Vec::new();
+    write_folder_tar_sync(&src_dir, "atomic_box", &mut full_tar, None).unwrap();
+    extract_tar_stream_sync(
+        io::Cursor::new(&full_tar),
+        &dest_root,
+        ConflictMode::Overwrite,
+        None,
+    )
+    .unwrap();
+
+    let final_file = dest_root.join("atomic_box").join("archive.zip");
+    assert_eq!(fs::read(&final_file).unwrap(), payload);
+    assert!(!dest_root
+        .join("atomic_box")
+        .join("archive.zip.wiredrop.part")
+        .exists());
+
+    // 2. Write a valid existing file, then simulate an interrupted tar stream mid-file
+    let valid_existing = b"VALID_EXISTING_CONTENT";
+    fs::write(&final_file, valid_existing).unwrap();
+
+    let truncated_tar = &full_tar[..full_tar.len() / 2];
+    let err_res = extract_tar_stream_sync(
+        io::Cursor::new(truncated_tar),
+        &dest_root,
+        ConflictMode::Overwrite,
+        None,
+    );
+    assert!(err_res.is_err(), "Truncated tar stream must fail");
+    assert_eq!(
+        fs::read(&final_file).unwrap(),
+        valid_existing,
+        "Interrupted extraction must never overwrite existing valid target"
+    );
 }

@@ -1,13 +1,14 @@
 use crate::network::{refresh_network_status, trigger_windows_autofix};
+use crate::power::{check_lid_close_sleeps_on_ac, set_ac_lid_do_nothing, KeepAwakeGuard};
 use crate::protocol::{
     ActiveTransferState, AppState, ConflictMode, NetworkInterfaceInfo, PeerInfo,
     PendingIncomingInfo, QueuedFolderItem, SharedFolder, TransferDecision, TransferDirection,
-    TransferHeader, TransferPhase, TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE, generate_id,
-    now_unix_ms,
+    TransferHeader, TransferPhase, TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE,
+    generate_id, now_unix_ms,
 };
 use crate::transfer::{
-    bind_reusable_tcp_listener, read_json_frame, sanitize_relative_path, scan_folder_sync,
-    send_folder_to_peer, to_windows_long_path, write_chunked_tar_from_duplex,
+    bind_reusable_tcp_listener, configure_tcp_keepalive, read_json_frame, sanitize_relative_path,
+    scan_folder_sync, send_folder_to_peer, to_windows_long_path, write_chunked_tar_from_duplex,
     write_folder_tar_sync, write_json_frame, write_session_end,
 };
 use axum::body::{Body, Bytes};
@@ -111,6 +112,7 @@ pub fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/network/refresh", post(post_network_refresh))
         .route("/api/network/autofix", post(post_network_autofix))
         .route("/api/network/bind-mode-a", post(post_bind_mode_a))
+        .route("/api/power/lid-do-nothing", post(post_lid_do_nothing))
         .route("/api/settings", post(post_settings))
         .route("/api/pick-folder", post(post_pick_folder))
         .route("/api/pick-folders", post(post_pick_folders))
@@ -376,6 +378,21 @@ async fn post_network_autofix(State(ctx): State<WebServerCtx>) -> Response {
     match trigger_windows_autofix(&ctx.state).await {
         Ok(status) => Json(status).into_response(),
         Err(err) => api_error(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn post_lid_do_nothing(State(ctx): State<WebServerCtx>) -> Response {
+    let res = tokio::task::spawn_blocking(set_ac_lid_do_nothing).await;
+    match res {
+        Ok(Ok(())) => {
+            let sleeps = tokio::task::spawn_blocking(check_lid_close_sleeps_on_ac)
+                .await
+                .unwrap_or(false);
+            ctx.state.lid_close_sleeps.store(sleeps, Ordering::Relaxed);
+            Json(serde_json::json!({ "ok": true, "lid_close_sleeps": sleeps })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
 
@@ -851,6 +868,7 @@ async fn post_queue_add(
             total_files: stats.as_ref().map(|s| s.total_files).unwrap_or(0),
             total_bytes: stats.as_ref().map(|s| s.total_bytes).unwrap_or(0),
             conflict_mode,
+            resume_token: generate_id("res"),
             added_at_unix_ms: now_unix_ms(),
         });
     }
@@ -1046,7 +1064,8 @@ async fn post_drop_upload(
             )
         }
     };
-    let _ = stream.set_nodelay(true);
+    let _awake = KeepAwakeGuard::acquire();
+    configure_tcp_keepalive(&stream);
 
     let transfer_id = generate_id("drop");
     let transfer = Arc::new(ActiveTransferState::new(
@@ -1069,6 +1088,8 @@ async fn post_drop_upload(
         total_bytes: q.total_bytes.unwrap_or(0),
         total_files: q.total_files.unwrap_or(0),
         conflict_mode,
+        resume_token: None,
+        has_manifest: false,
     };
 
     if let Err(e) = write_json_frame(&mut stream, &header).await {
@@ -1541,6 +1562,7 @@ async fn get_mode_a_download(
     let tid_finish = transfer_id.clone();
     let transfer_finish = Arc::clone(&transfer);
     tokio::spawn(async move {
+        let _awake = KeepAwakeGuard::acquire();
         match tar_handle.await {
             Ok(Ok(())) => {
                 transfer_finish.set_phase(TransferPhase::Completed).await;
@@ -1614,6 +1636,7 @@ async fn post_mode_a_upload(
     Query(q): Query<ModeAUploadQuery>,
     mut multipart: Multipart,
 ) -> Response {
+    let _awake = KeepAwakeGuard::acquire();
     let dest_root = ctx.state.receive_dir.read().await.clone();
     if let Err(e) = tokio::fs::create_dir_all(to_windows_long_path(&dest_root)).await {
         return api_error(

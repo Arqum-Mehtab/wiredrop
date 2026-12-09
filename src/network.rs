@@ -1,10 +1,12 @@
 use crate::protocol::{
     AppState, DiscoveryBeacon, NetworkInterfaceInfo, NetworkStatus, PeerInfo,
-    DISCOVERY_INTERVAL_SECS, PEER_TIMEOUT_SECS, now_unix_ms,
+    DISCOVERY_INTERVAL_SECS, PEER_TIMEOUT_SECS, now_unix_ms, now_unix_secs,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -479,6 +481,16 @@ pub fn upsert_discovered_peer(
     );
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct AutofixMarker {
+    last_attempt_unix_secs: u64,
+    consecutive_failures: u32,
+}
+
+pub fn autofix_marker_path() -> PathBuf {
+    std::env::temp_dir().join("wiredrop-autofix-state.json")
+}
+
 #[cfg(windows)]
 pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkStatus, String> {
     let selected_iface = {
@@ -486,7 +498,7 @@ pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkSta
         st.selected_interface.clone()
     };
 
-    tokio::task::spawn_blocking(move || {
+    let blocking = tokio::task::spawn_blocking(move || {
         use std::os::windows::process::CommandExt;
 
         let iface_clause = match selected_iface {
@@ -540,16 +552,108 @@ if (-not (Get-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -ErrorAction Sile
             });
         }
         Ok::<(), String>(())
-    })
-    .await
-    .map_err(|e| format!("Auto-fix task error: {e}"))??;
+    });
 
-    Ok(refresh_network_status(state, true).await)
+    let res = match tokio::time::timeout(Duration::from_secs(30), blocking).await {
+        Ok(Ok(r)) => r,
+        Ok(Err(e)) => Err(format!("Auto-fix task error: {e}")),
+        Err(_) => Err("Elevated firewall setup timed out after 30s".to_string()),
+    };
+
+    if let Err(err) = res {
+        *state.auto_fix_last_error.lock().await = Some(err.clone());
+        return Err(err);
+    }
+
+    let status = refresh_network_status(state, true).await;
+    if status.firewall_rules_present == Some(true) {
+        *state.auto_fix_last_error.lock().await = None;
+    } else {
+        *state.auto_fix_last_error.lock().await =
+            Some("Firewall rules still not detected after setup".to_string());
+    }
+    Ok(status)
 }
 
 #[cfg(not(windows))]
 pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkStatus, String> {
     Ok(refresh_network_status(state, true).await)
+}
+
+pub async fn run_startup_autofix_with<F, Fut>(
+    state: &Arc<AppState>,
+    marker_path: &Path,
+    now_secs: u64,
+    fix_fn: F,
+) -> bool
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<NetworkStatus, String>>,
+{
+    let fw_ok = state.network_status.read().await.firewall_rules_present == Some(true);
+    if fw_ok {
+        return false;
+    }
+
+    if state.auto_fix_attempted.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+
+    let mut marker: AutofixMarker = std::fs::read_to_string(marker_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+
+    if marker.consecutive_failures >= 2 && now_secs.saturating_sub(marker.last_attempt_unix_secs) < 600
+    {
+        *state.auto_fix_last_error.lock().await = Some(
+            "Automatic firewall setup paused after repeated failures — click Fix to retry manually"
+                .to_string(),
+        );
+        return false;
+    }
+
+    match fix_fn().await {
+        Ok(status) if status.firewall_rules_present == Some(true) => {
+            marker.consecutive_failures = 0;
+            marker.last_attempt_unix_secs = now_secs;
+            if let Ok(json) = serde_json::to_string(&marker) {
+                let _ = std::fs::write(marker_path, json);
+            }
+            *state.auto_fix_last_error.lock().await = None;
+            true
+        }
+        Ok(_) => {
+            marker.consecutive_failures = marker.consecutive_failures.saturating_add(1);
+            marker.last_attempt_unix_secs = now_secs;
+            if let Ok(json) = serde_json::to_string(&marker) {
+                let _ = std::fs::write(marker_path, json);
+            }
+            *state.auto_fix_last_error.lock().await = Some(
+                "Firewall rules were not verified after auto-fix — click Fix to retry".to_string(),
+            );
+            false
+        }
+        Err(err) => {
+            marker.consecutive_failures = marker.consecutive_failures.saturating_add(1);
+            marker.last_attempt_unix_secs = now_secs;
+            if let Ok(json) = serde_json::to_string(&marker) {
+                let _ = std::fs::write(marker_path, json);
+            }
+            *state.auto_fix_last_error.lock().await = Some(err);
+            false
+        }
+    }
+}
+
+pub async fn maybe_run_startup_autofix(state: &Arc<AppState>) {
+    let marker = autofix_marker_path();
+    let now = now_unix_secs();
+    let state_clone = Arc::clone(state);
+    let _ = run_startup_autofix_with(state, &marker, now, move || async move {
+        trigger_windows_autofix(&state_clone).await
+    })
+    .await;
 }
 
 pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> NetworkStatus {
@@ -648,21 +752,23 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         )
     } else if is_apipa {
         let ip_str = selected_ip.as_deref().unwrap_or("169.254.x.x");
-        match (eth_private, fw_present) {
-            (Some(true), Some(true)) => (
+        // Treat network ready as soon as both inbound -Profile Any firewall rules exist,
+        // even if Windows leaves the Unidentified Network category on Public.
+        match fw_present {
+            Some(true) => (
                 true,
                 "green".to_string(),
-                format!("Direct Wire • {ip_str}"),
+                format!("Wired • {ip_str}"),
             ),
-            (Some(false), _) | (_, Some(false)) => (
+            Some(false) => (
                 false,
                 "amber".to_string(),
                 format!("Fix • {ip_str}"),
             ),
-            _ => (
+            None => (
                 true,
                 "green".to_string(),
-                format!("Direct Wire • {ip_str}"),
+                format!("Wired • {ip_str}"),
             ),
         }
     } else {
@@ -672,14 +778,14 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         } else {
             "Wired LAN"
         };
-        match (eth_private, fw_present) {
-            (Some(true), Some(true)) => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
-            (Some(false), _) | (_, Some(false)) => (
+        match fw_present {
+            Some(true) => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
+            Some(false) => (
                 false,
                 "amber".to_string(),
                 format!("Fix • {ip_str}"),
             ),
-            _ => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
+            None => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
         }
     };
 
@@ -1003,5 +1109,75 @@ mod tests {
     #[test]
     fn encodes_utf16le_base64_for_powershell() {
         assert_eq!(encode_utf16le_base64("hi"), "aABpAA==");
+    }
+
+    #[tokio::test]
+    async fn autofix_runs_at_most_once_per_session_and_respects_circuit_breaker() {
+        use std::sync::atomic::AtomicUsize;
+
+        let tmp = tempfile::TempDir::new().unwrap();
+        let marker_path = tmp.path().join("autofix.json");
+        let calls = Arc::new(AtomicUsize::new(0));
+
+        // 1. If firewall is already present, auto-fix does not run at all
+        let state_ok = AppState::new(tmp.path().to_path_buf());
+        state_ok.network_status.write().await.firewall_rules_present = Some(true);
+        let c0 = Arc::clone(&calls);
+        let ran0 = run_startup_autofix_with(&state_ok, &marker_path, 1_000, || {
+            let c = Arc::clone(&c0);
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Ok(NetworkStatus::default())
+            }
+        })
+        .await;
+        assert!(!ran0);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // 2. When firewall is missing, it runs at most once per process lifetime even if called twice
+        let state_a = AppState::new(tmp.path().to_path_buf());
+        state_a.network_status.write().await.firewall_rules_present = Some(false);
+        for _ in 0..2 {
+            let c = Arc::clone(&calls);
+            let _ = run_startup_autofix_with(&state_a, &marker_path, 1_000, || {
+                let c = Arc::clone(&c);
+                async move {
+                    c.fetch_add(1, Ordering::SeqCst);
+                    Err("UAC declined".to_string())
+                }
+            })
+            .await;
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        // 3. Second session fails once more -> consecutive_failures reaches 2
+        let state_b = AppState::new(tmp.path().to_path_buf());
+        state_b.network_status.write().await.firewall_rules_present = Some(false);
+        let c_b = Arc::clone(&calls);
+        let _ = run_startup_autofix_with(&state_b, &marker_path, 1_010, || {
+            let c = Arc::clone(&c_b);
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Err("UAC declined".to_string())
+            }
+        })
+        .await;
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+
+        // 4. Third session within 10 minutes hits circuit breaker -> 0 calls
+        let state_c = AppState::new(tmp.path().to_path_buf());
+        state_c.network_status.write().await.firewall_rules_present = Some(false);
+        let c_c = Arc::clone(&calls);
+        let ran_c = run_startup_autofix_with(&state_c, &marker_path, 1_050, || {
+            let c = Arc::clone(&c_c);
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Ok(NetworkStatus::default())
+            }
+        })
+        .await;
+        assert!(!ran_c);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert!(state_c.auto_fix_last_error.lock().await.is_some());
     }
 }
