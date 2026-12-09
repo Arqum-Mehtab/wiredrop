@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WireDrop</title>
+  <style>
+    :root {
+      --bg-outer: #000000;
+      --surface: #121212;
+      --elevated: #1A1A1A;
+      --elevated-hover: #242424;
+      --border: rgba(255, 255, 255, 0.07);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --accent: #1DB954;
+      --accent-hover: #1ed760;
+      --accent-soft: rgba(29, 185, 84, 0.14);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #EF4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --text: #FFFFFF;
+      --muted: #A7A7A7;
+      --dim: #6B6B6B;
+      --radius: 12px;
+      --gap: 8px;
+      --font: "Segoe UI Variable", "Inter", system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: var(--bg-outer);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============================================================
+       3-ZONE SPOTIFY SHELL
+    ============================================================ */
+    .app-shell {
+      display: grid;
+      grid-template-rows: 1fr 76px;
+      gap: var(--gap);
+      padding: var(--gap);
+      height: 100vh;
+      width: 100vw;
+      background: var(--bg-outer);
+    }
+
+    .top-workspace {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: var(--gap);
+      min-height: 0;
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px 12px;
+      min-height: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 8px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #000;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      line-height: 1.1;
+    }
+
+    .brand-host {
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 120px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex-shrink: 0;
+    }
+    .status-dot.green { background: var(--accent); }
+    .status-dot.amber { background: var(--amber); }
+    .status-dot.red { background: var(--red); }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .nav-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .nav-btn:hover {
+      background: var(--elevated);
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background: var(--elevated-hover);
+      color: var(--text);
+    }
+
+    .nav-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .nav-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #000;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .net-pill {
+      flex: 1;
+      min-width: 0;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: background 150ms ease;
+    }
+    .net-pill:hover { background: var(--elevated-hover); }
+    .net-pill span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .icon-btn:hover {
+      background: var(--elevated-hover);
+      color: var(--text);
+    }
+    .icon-btn.danger:hover {
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    /* ============================================================
+       MAIN STAGE
+    ============================================================ */
+    .main-stage {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+      min-height: 0;
+    }
+
+    .stage-scroll::-webkit-scrollbar { width: 8px; }
+    .stage-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.14);
+      border-radius: 999px;
+    }
+
+    .stage-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stage-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+
+    .stage-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Buttons & Pills */
+    .pill-btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--elevated);
+      color: var(--text);
+      padding: 9px 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: background 150ms ease, transform 120ms ease, border-color 150ms ease;
+    }
+    .pill-btn:hover { background: var(--elevated-hover); }
+    .pill-btn:active { transform: scale(0.98); }
+    .pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .pill-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+    }
+    .pill-btn.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .pill-btn.amber {
+      background: var(--amber-soft);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #FCD34D;
+    }
+
+    .pill-btn.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .pill-btn.ghost:hover {
+      background: var(--elevated);
+      color: var(--text);
+    }
+
+    .pill-btn.sm {
+      padding: 6px 13px;
+      font-size: 12px;
+    }
+
+    /* ============================================================
+       TAB 1: AIRDROP RADAR & PEER DROP
+    ============================================================ */
+    .drop-stage {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 460px;
+      padding: 8px 0 4px;
+    }
+
+    .drop-top-meta {
+      text-align: center;
+      z-index: 2;
+    }
+
+    .radar-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      flex: 1;
+      min-height: 290px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .radar-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+    .radar-ring.r1 { width: 140px; height: 140px; }
+    .radar-ring.r2 { width: 250px; height: 250px; }
+    .radar-ring.r3 { width: 370px; height: 370px; }
+
+    .radar-pulse {
+      position: absolute;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: 1px solid rgba(29, 185, 84, 0.32);
+      pointer-events: none;
+      animation: radarPulse 3.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+    }
+
+    @keyframes radarPulse {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      100% { transform: scale(2.75); opacity: 0; }
+    }
+
+    .center-node {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: var(--elevated);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      z-index: 2;
+    }
+
+    .center-node-label {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 600;
+      max-width: 68px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .peers-orbit {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      width: 100%;
+      padding: 12px 16px;
+    }
+
+    .peer-avatar {
+      width: 148px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
+    }
+
+    .peer-avatar:hover {
+      background: var(--elevated-hover);
+      transform: translateY(-2px);
+    }
+
+    .peer-avatar.selected {
+      border-color: var(--accent);
+      background: #1B2820;
+    }
+
+    .peer-avatar.drop-hover {
+      border-color: var(--accent);
+      background: rgba(29, 185, 84, 0.22);
+      transform: scale(1.03);
+    }
+
+    .peer-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #242424;
+      display: grid;
+      place-items: center;
+      color: var(--text);
+    }
+    .peer-avatar.selected .peer-circle {
+      background: var(--accent);
+      color: #000;
+    }
+
+    .peer-hostname {
+      font-size: 13px;
+      font-weight: 700;
+      max-width: 128px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .conn-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .conn-tag.wired {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .conn-tag.wifi {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .drop-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 3;
+    }
+
+    .drop-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .drop-overlay {
+      position: absolute;
+      inset: 12px;
+      border-radius: 10px;
+      border: 2px dashed var(--accent);
+      background: rgba(18, 18, 18, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .drop-overlay.active { display: flex; }
+
+    /* ============================================================
+       TAB 2: QUEUE & HISTORY (SPOTIFY UP NEXT)
+    ============================================================ */
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      margin: 18px 0 10px;
+    }
+    .section-label:first-child { margin-top: 0; }
+
+    .row-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 14px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: background 150ms ease;
+    }
+    .track-row:hover { background: var(--elevated-hover); }
+
+    .track-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .track-index {
+      width: 22px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .track-info { min-width: 0; flex: 1; }
+
+    .track-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track-sub {
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       TAB 3: BROWSER LINK & REMOTE CLIENT
+    ============================================================ */
+    .link-hero {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .link-url {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .dropzone-box {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--elevated);
+      padding: 28px 20px;
+      text-align: center;
+      transition: border-color 150ms ease, background 150ms ease;
+      cursor: pointer;
+    }
+    .dropzone-box.dragover {
+      border-color: var(--accent);
+      background: #1B2820;
+    }
+
+    /* ============================================================
+       TAB 4: SETTINGS (SPOTIFY ROWS)
+    ============================================================ */
+    .settings-group {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .setting-row:last-child { border-bottom: none; }
+
+    .setting-label {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .setting-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .setting-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    input[type="text"], select {
+      background: #0D0D0D;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+    .mono { font-family: var(--mono); }
+
+    /* Spotify-style toggle switch */
+    .toggle-switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      display: inline-block;
+      cursor: pointer;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #3A3A3A;
+      border-radius: 999px;
+      transition: background 150ms ease;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 150ms ease;
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: var(--accent);
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(18px);
+    }
+
+    /* ============================================================
+       ZONE 3: PINNED BOTTOM "NOW TRANSFERRING" DOCK (76px)
+    ============================================================ */
+    .bottom-dock {
+      height: 76px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 0 18px;
+      display: grid;
+      grid-template-columns: 1.1fr 1.6fr 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .dock-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .dock-art {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .dock-meta { min-width: 0; }
+
+    .dock-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dock-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dock-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .dock-stats {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+      gap: 10px;
+    }
+    .dock-stats strong { color: var(--text); }
+
+    .progress-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #2A2A2A;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 180ms linear;
+    }
+
+    .dock-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* ============================================================
+       MODALS & INCOMING SHEET
+    ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card.wide { max-width: 620px; max-height: 80vh; }
+
+    .empty-msg {
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #242424;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- ========================================================= -->
+  <!-- LOCAL DESKTOP APP SHELL                                   -->
+  <!-- ========================================================= -->
+  <div id="desktopShell" class="app-shell hidden">
+    <div class="top-workspace">
+      <!-- ZONE 1: LEFT NAVIGATION SIDEBAR -->
+      <aside class="sidebar">
+        <div class="brand-row">
+          <div class="brand-left">
+            <div class="brand-mark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            </div>
+            <div>
+              <div class="brand-title">WireDrop</div>
+              <div id="sidebarHost" class="brand-host">...</div>
+            </div>
+          </div>
+          <span id="sidebarDot" class="status-dot"></span>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-btn active" data-tab="drop" onclick="switchTab('drop')">
+            <span class="nav-btn-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+              <span>Drop</span>
+            </span>
+          </button>
+
+          <button class="nav-btn" data-tab="queue" onclick="switchTab('queue')">
+            <span class="nav-btn-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h12"/></svg>
+              <span>Queue</span>
+            </span>
+            <span id="queueBadge" class="nav-badge hidden">0</span>
+          </button>
+
+          <button class="nav-btn" data-tab="browser" onclick="switchTab('browser')">
+            <span class="nav-btn-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span>Browser Link</span>
+            </span>
+          </button>
+
+          <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+            <span class="nav-btn-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Settings</span>
+            </span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button id="sidebarNetPill" class="net-pill" onclick="handleNetPillClick()" title="Click to check or configure Ethernet">
+            <span id="sidebarPillDot" class="status-dot"></span>
+            <span id="sidebarPillText">Detecting...</span>
+          </button>
+          <button class="icon-btn danger" onclick="shutdownApp()" title="Quit WireDrop">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ZONE 2: MAIN CONTENT STAGE -->
+      <main id="mainStage" class="main-stage">
+        <div id="dropOverlay" class="drop-overlay">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#1DB954" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div id="dropOverlayText" style="font-size:17px; font-weight:700;">Drop folders or files to send</div>
+          <div style="font-size:13px; color:var(--muted);">Streams directly over your Ethernet link</div>
+        </div>
+
+        <!-- TAB 1: DROP (AIRDROP RADAR) -->
+        <div id="tab-drop" class="stage-scroll">
+          <div class="drop-stage">
+            <div class="drop-top-meta">
+              <h1 class="stage-title" style="font-size:20px;">Drop to Nearby PC</h1>
+              <div id="dropHintSub" class="stage-sub">Select a peer or drag folders anywhere onto this window</div>
+            </div>
+
+            <div class="radar-wrap">
+              <div class="radar-ring r1"></div>
+              <div class="radar-ring r2"></div>
+              <div class="radar-ring r3"></div>
+              <div class="radar-pulse"></div>
+
+              <div style="display:flex; flex-direction:column; align-items:center; gap:20px; width:100%; z-index:2;">
+                <div id="radarPeers" class="peers-orbit">
+                  <div class="center-node" title="Your PC">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    <span id="centerHostLabel" class="center-node-label">Searching...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="drop-actions">
+              <div class="drop-btn-row">
+                <button id="chooseFoldersBtn" class="pill-btn primary" onclick="pickFoldersNative()">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  Choose Folders
+                </button>
+                <button class="pill-btn" onclick="openMultiPickerModal()">Browse Drives</button>
+              </div>
+              <button class="pill-btn ghost sm" onclick="openConnectIpModal()">+ Connect by IP</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: QUEUE -->
+        <div id="tab-queue" class="stage-scroll hidden">
+          <div class="stage-header">
+            <div>
+              <h1 class="stage-title">Transfer Queue</h1>
+              <div class="stage-sub">Folders stream sequentially on one persistent connection</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="pill-btn primary sm" onclick="pickFoldersNative()">+ Add Folder</button>
+              <button class="pill-btn sm" onclick="openMultiPickerModal()">Browse</button>
+            </div>
+          </div>
+
+          <div id="queueActiveSection" class="hidden">
+            <div class="section-label">Now Transferring</div>
+            <div id="queueActiveList" class="row-list"></div>
+          </div>
+
+          <div class="section-label">Up Next</div>
+          <div id="queueUpNextList" class="row-list">
+            <div class="empty-msg">Queue is empty. Select a peer on the Drop tab and choose folders to queue.</div>
+          </div>
+
+          <div id="queueRecentSection" class="hidden">
+            <div class="section-label">Recent</div>
+            <div id="queueRecentList" class="row-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: BROWSER LINK -->
+        <div id="tab-browser" class="stage-scroll hidden">
+          <div class="stage-header">
+            <div>
+              <h1 class="stage-title">Browser Link</h1>
+              <div class="stage-sub">Share folders with a PC that does not have WireDrop installed</div>
+            </div>
+            <button class="pill-btn primary sm" onclick="pickShareFolderNative()">+ Add Folder</button>
+          </div>
+
+          <div class="link-hero">
+            <div style="min-width:0;">
+              <div style="font-size:12px; color:var(--muted); margin-bottom:4px;">Open this address in any browser on the second PC</div>
+              <div id="browserLinkUrl" class="link-url">Detecting link...</div>
+            </div>
+            <button id="copyLinkBtn" class="pill-btn primary sm" onclick="copyBrowserLink()">Copy Link</button>
+          </div>
+
+          <div class="section-label">Shared Folders</div>
+          <div id="sharedFoldersList" class="row-list">
+            <div class="empty-msg">No folders shared yet. Click + Add Folder to let the second PC download them.</div>
+          </div>
+
+          <div class="stage-sub" style="margin-top:16px; padding:12px 14px; background:var(--elevated); border-radius:10px; border:1px solid var(--border);">
+            The second PC can also drag and drop folders directly into that browser page — uploaded files save straight into your Receive Destination Folder.
+          </div>
+        </div>
+
+        <!-- TAB 4: SETTINGS -->
+        <div id="tab-settings" class="stage-scroll hidden">
+          <div class="stage-header">
+            <div>
+              <h1 class="stage-title">Settings</h1>
+              <div class="stage-sub">Storage destination, transfer rules, and wired network adapter</div>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Receive Destination Folder</div>
+                <div class="setting-desc">Where incoming folders and browser uploads are saved</div>
+              </div>
+              <div class="setting-control">
+                <input id="settingsRecvDir" type="text" class="mono" style="width:260px;" />
+                <button class="pill-btn sm" onclick="pickReceiveFolderNative()">Change</button>
+                <button class="pill-btn sm" onclick="saveReceiveDir()">Save</button>
+                <button class="pill-btn sm" onclick="openReceiveFolder()">Open</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">If File Already Exists</div>
+                <div class="setting-desc">Choose whether identical-size files are skipped to resume transfers</div>
+              </div>
+              <div class="setting-control">
+                <select id="settingsConflict" onchange="saveConflictPref()">
+                  <option value="skip_identical">Skip identical size</option>
+                  <option value="overwrite">Overwrite existing</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Auto-Accept Wired Peers</div>
+                <div class="setting-desc">Save incoming folders immediately without asking each time</div>
+              </div>
+              <div class="setting-control">
+                <label class="toggle-switch">
+                  <input id="settingsAutoAccept" type="checkbox" onchange="toggleAutoAccept()" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Active Network Interface</div>
+                <div class="setting-desc">Direct Ethernet is always prioritized automatically; override here if needed</div>
+              </div>
+              <div class="setting-control">
+                <select id="settingsIfaceSelect" style="min-width:250px;" onchange="selectInterfaceOverride()">
+                  <option value="">Auto (Direct Ethernet First)</option>
+                </select>
+                <button class="pill-btn sm" onclick="refreshInterfaces(true)">Refresh</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Windows Firewall &amp; Profile</div>
+                <div id="settingsFwDesc" class="setting-desc">Checking readiness...</div>
+              </div>
+              <div class="setting-control">
+                <button id="settingsFixFwBtn" class="pill-btn amber sm" onclick="runAutoFix()">Fix Firewall</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ZONE 3: PINNED BOTTOM "NOW TRANSFERRING" DOCK -->
+    <footer class="bottom-dock">
+      <div class="dock-left">
+        <div class="dock-art">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="dock-meta">
+          <div id="dockTitle" class="dock-title">Ready to drop</div>
+          <div id="dockSub" class="dock-sub">Direct Ethernet standby</div>
+        </div>
+      </div>
+
+      <div class="dock-center">
+        <div class="dock-stats tabular">
+          <span id="dockData">0.00 / 0.00 GB</span>
+          <span id="dockSpeed"><strong>0.0 MB/s</strong></span>
+          <span id="dockFiles">0 / 0 files</span>
+          <span id="dockEta">ETA --</span>
+        </div>
+        <div class="progress-bar">
+          <div id="dockProgressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="dock-right">
+        <button id="dockCancelBtn" class="pill-btn sm hidden" onclick="cancelActiveTransfer()">Cancel</button>
+        <button class="icon-btn" onclick="openReceiveFolder()" title="Open Receive Folder">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        <span id="dockStatusTag" class="conn-tag wired tabular">Standby</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- REMOTE BROWSER PORTAL (PC #2 VISITING :9090)              -->
+  <!-- ========================================================= -->
+  <div id="remoteShell" class="app-shell hidden" style="grid-template-rows: 1fr;">
+    <main class="main-stage">
+      <div class="stage-scroll" style="max-width:1040px; margin:0 auto; width:100%;">
+        <div class="stage-header">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div class="brand-mark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            </div>
+            <div>
+              <h1 class="stage-title" style="font-size:20px;">WireDrop</h1>
+              <div id="remoteSubtitle" class="stage-sub">Connected to host</div>
+            </div>
+          </div>
+          <span class="conn-tag wired">Browser Transfer</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          <section>
+            <div class="section-label">Download from Host</div>
+            <div id="remoteSharesList" class="row-list">
+              <div class="empty-msg">Loading shared folders...</div>
+            </div>
+            <div id="remoteBrowseBox" class="hidden" style="margin-top:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span id="remoteBrowseTitle" style="font-size:13px; font-weight:600;"></span>
+                <button class="pill-btn sm" onclick="closeRemoteBrowser()">Close</button>
+              </div>
+              <div id="remoteBrowseList" class="row-list"></div>
+            </div>
+          </section>
+
+          <section>
+            <div class="section-label">Upload to Host</div>
+            <div id="remoteDropzone" class="dropzone-box">
+              <div style="font-size:15px; font-weight:700; margin-bottom:6px;">Drag &amp; Drop Folders Here</div>
+              <div style="font-size:12.5px; color:var(--muted); margin-bottom:16px;">Preserves full subfolder tree and special filenames</div>
+              <div style="display:flex; justify-content:center; gap:8px;">
+                <button class="pill-btn primary sm" type="button" onclick="document.getElementById('remoteFolderInput').click()">Choose Folder</button>
+                <button class="pill-btn sm" type="button" onclick="document.getElementById('remoteFileInput').click()">Choose Files</button>
+              </div>
+              <input id="remoteFolderInput" type="file" webkitdirectory directory multiple class="hidden" />
+              <input id="remoteFileInput" type="file" multiple class="hidden" />
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
+              <span style="font-size:12px; color:var(--muted);">Destination: <strong id="remoteRecvName" style="color:var(--text);">WireDrop</strong></span>
+              <select id="remoteConflictSelect">
+                <option value="skip_identical">Skip identical size</option>
+                <option value="overwrite">Overwrite existing</option>
+              </select>
+            </div>
+
+            <div id="remoteUploadBox" class="hidden" style="margin-top:14px; padding:14px; background:var(--elevated); border-radius:10px; border:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong id="ruTitle" style="font-size:13.5px;">Uploading...</strong>
+                <span id="ruPct" class="conn-tag wired tabular">0%</span>
+              </div>
+              <div class="progress-bar" style="margin-bottom:8px;"><div id="ruFill" class="progress-fill"></div></div>
+              <div class="dock-stats tabular">
+                <span id="ruBytes">0 / 0 MB</span>
+                <span id="ruSpeed"><strong>0.0 MB/s</strong></span>
+                <span id="ruFiles">0 / 0 files</span>
+                <span id="ruEta">--</span>
+              </div>
+              <div id="ruCurrent" class="track-sub mono" style="margin-top:6px;"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALS                                                    -->
+  <!-- ========================================================= -->
+  <!-- Connect by IP Modal -->
+  <div id="connectIpModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="font-size:16px; font-weight:700;">Connect by IP Address</div>
+      <div style="font-size:13px; color:var(--muted);">Enter the direct Ethernet or LAN IP of the receiving PC running WireDrop.</div>
+      <input id="manualIpField" type="text" class="mono" placeholder="169.254.12.34" onkeydown="if(event.key==='Enter') submitManualIp()" />
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="pill-btn sm" onclick="closeConnectIpModal()">Cancel</button>
+        <button class="pill-btn primary sm" onclick="submitManualIp()">Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Transfer Sheet -->
+  <div id="incomingModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div class="dock-art" style="border-radius:50%;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+        </div>
+        <div>
+          <div style="font-size:16px; font-weight:700;">Incoming Drop</div>
+          <div id="incomingSub" style="font-size:13px; color:var(--muted);">...</div>
+        </div>
+      </div>
+      <div id="incomingDetails" class="tabular" style="padding:12px 14px; background:var(--surface); border-radius:10px; border:1px solid var(--border); font-size:13.5px;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="pill-btn sm" onclick="respondCurrentIncoming(false)">Decline</button>
+        <button class="pill-btn primary sm" onclick="respondCurrentIncoming(true)">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App Multi-Folder Picker Modal -->
+  <div id="fsModal" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:16px; font-weight:700;">Select Folders to Send</span>
+        <button class="pill-btn sm" onclick="closeMultiPickerModal()">Close</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="pill-btn sm" onclick="browseFs('')">Drives</button>
+        <button id="fsUpBtn" class="pill-btn sm" onclick="browseFsParent()">Up</button>
+        <input id="fsPathBox" type="text" class="mono" style="flex:1;" readonly />
+      </div>
+      <div id="fsEntries" class="row-list" style="overflow-y:auto; max-height:300px;"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span id="fsSelectedCount" style="font-size:12px; color:var(--muted);">0 selected</span>
+        <div style="display:flex; gap:8px;">
+          <button class="pill-btn sm" onclick="closeMultiPickerModal()">Cancel</button>
+          <button class="pill-btn primary sm" onclick="confirmMultiPicker()">Send Selected</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let appInfo = null;
+    let latestState = null;
+    let currentTab = 'drop';
+    let selectedPeerId = null;
+    let conflictPref = 'skip_identical';
+    let recvDirDirty = false;
+    let sseSource = null;
+    let lastPeersSig = '';
+    let lastQueueSig = '';
+    let lastRecentSig = '';
+    let lastSharesSig = '';
+    let lastIfacesSig = '';
+    let activeIncomingId = null;
+
+    let fsCurrentPath = '';
+    let fsParentPath = null;
+    let fsSelectedPaths = new Set();
+
+    function escapeHtml(s) {
+      if (s === null || s === undefined) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtBytes(bytes) {
+      const b = Number(bytes || 0);
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+      return (b / 1073741824).toFixed(2) + ' GB';
+    }
+
+    function fmtEta(secs) {
+      if (secs === null || secs === undefined) return 'ETA --';
+      const s = Math.max(0, Math.round(secs));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    async function apiJson(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const txt = await res.text();
+      let data = {};
+      try { data = txt ? JSON.parse(txt) : {}; } catch {}
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      return data;
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      ['drop', 'queue', 'browser', 'settings'].forEach(id => {
+        document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tab);
+      });
+      if (tab === 'settings') {
+        refreshInterfaces(false);
+      }
+    }
+
+    async function init() {
+      appInfo = await apiJson('/api/info');
+      if (appInfo.is_remote_client) {
+        document.getElementById('remoteShell').classList.remove('hidden');
+        document.getElementById('remoteSubtitle').textContent = `Connected to ${appInfo.hostname}`;
+        document.getElementById('remoteRecvName').textContent = appInfo.receive_folder_name || 'WireDrop';
+        await loadRemoteShares();
+        setInterval(loadRemoteShares, 4000);
+        setupRemoteDropzone();
+        return;
+      }
+
+      document.getElementById('desktopShell').classList.remove('hidden');
+      document.getElementById('sidebarHost').textContent = appInfo.hostname;
+      document.getElementById('centerHostLabel').textContent = appInfo.hostname;
+
+      const recvInput = document.getElementById('settingsRecvDir');
+      recvInput.addEventListener('input', () => { recvDirDirty = true; });
+
+      setupDesktopDragDrop();
+      const snap = await apiJson('/api/state');
+      applyTelemetry(snap);
+      startSse();
+    }
+
+    function startSse() {
+      if (sseSource) sseSource.close();
+      sseSource = new EventSource('/api/events');
+      sseSource.onmessage = (ev) => {
+        try { applyTelemetry(JSON.parse(ev.data)); } catch {}
+      };
+    }
+
+    function applyTelemetry(snap) {
+      latestState = snap;
+      const net = snap.network;
+
+      // Sidebar network indicator
+      document.getElementById('sidebarDot').className = `status-dot ${net.status_level}`;
+      document.getElementById('sidebarPillDot').className = `status-dot ${net.status_level}`;
+      document.getElementById('sidebarPillText').textContent = net.status_label;
+
+      // Queue badge
+      const qCount = (snap.active_transfers?.length || 0) + (snap.queue?.length || 0);
+      const qBadge = document.getElementById('queueBadge');
+      qBadge.textContent = qCount;
+      qBadge.classList.toggle('hidden', qCount === 0);
+
+      // Browser Link URL
+      document.getElementById('browserLinkUrl').textContent = net.mode_a_url || 'Waiting for network interface...';
+
+      // Settings fields
+      document.getElementById('settingsAutoAccept').checked = !!snap.auto_accept;
+      const recvInput = document.getElementById('settingsRecvDir');
+      if (!recvDirDirty && document.activeElement !== recvInput) {
+        recvInput.value = snap.receive_dir || '';
+      }
+      document.getElementById('settingsFwDesc').textContent = net.ready
+        ? `Ready (${net.selected_interface || 'Ethernet'} • Private • Firewall Open)`
+        : net.wifi_only
+          ? 'Only Wi-Fi is active. Plug in an Ethernet cable for full wired speed.'
+          : 'Firewall rules or Public network profile may block incoming drops.';
+      document.getElementById('settingsFixFwBtn').classList.toggle('hidden', !!net.ready && !net.wifi_only);
+
+      renderInterfacesDropdown(net);
+      renderRadarPeers(snap.peers || []);
+      renderQueueTab(snap);
+      renderSharedFolders(snap.shared_folders || []);
+      renderBottomDock(snap);
+      renderIncomingSheet(snap.pending_incoming || []);
+    }
+
+    function renderInterfacesDropdown(net) {
+      const ifaces = net.interfaces || [];
+      const sig = JSON.stringify([net.preferred_ip, ifaces.map(i => [i.ip, i.name, i.interface_type])]);
+      if (sig === lastIfacesSig) return;
+      lastIfacesSig = sig;
+
+      const sel = document.getElementById('settingsIfaceSelect');
+      let opts = '<option value="">Auto (Direct Ethernet First)</option>';
+      for (const iface of ifaces) {
+        const selected = net.preferred_ip === iface.ip ? 'selected' : '';
+        opts += `<option value="${escapeHtml(iface.ip)}" ${selected}>${escapeHtml(iface.interface_type)} — ${escapeHtml(iface.ip)} (${escapeHtml(iface.name)})</option>`;
+      }
+      sel.innerHTML = opts;
+    }
+
+    function renderRadarPeers(peers) {
+      const sig = JSON.stringify(peers.map(p => [p.instance_id, p.hostname, p.ip, p.is_apipa, p.manual]));
+      const container = document.getElementById('radarPeers');
+      if (sig === lastPeersSig) {
+        // Update selection highlight without rebuilding DOM
+        container.querySelectorAll('.peer-avatar').forEach(card => {
+          card.classList.toggle('selected', card.dataset.peerId === selectedPeerId);
+        });
+        return;
+      }
+      lastPeersSig = sig;
+
+      if (!peers.length) {
+        selectedPeerId = null;
+        container.innerHTML = `
+          <div class="center-node" title="Your PC">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span class="center-node-label">${escapeHtml(appInfo.hostname)}</span>
+          </div>
+        `;
+        document.getElementById('dropHintSub').textContent = 'Looking for another PC running WireDrop on your cable...';
+        return;
+      }
+
+      if (!selectedPeerId || !peers.some(p => p.instance_id === selectedPeerId)) {
+        selectedPeerId = peers[0].instance_id;
+      }
+      document.getElementById('dropHintSub').textContent = 'Select a peer or drag folders anywhere onto this window';
+
+      container.innerHTML = peers.map(p => {
+        const sel = p.instance_id === selectedPeerId ? 'selected' : '';
+        const tagClass = p.is_apipa ? 'wired' : 'wifi';
+        const tagText = p.is_apipa ? 'Wired' : 'Wi-Fi';
+        return `
+          <div class="peer-avatar ${sel}" data-peer-id="${escapeHtml(p.instance_id)}"
+               onclick="selectPeer('${escapeHtml(p.instance_id)}')"
+               ondblclick="selectPeer('${escapeHtml(p.instance_id)}'); pickFoldersNative();">
+            <div class="peer-circle">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <div class="peer-hostname">${escapeHtml(p.hostname)}</div>
+            <span class="conn-tag ${tagClass}">${tagText}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectPeer(id) {
+      selectedPeerId = id;
+      document.querySelectorAll('.peer-avatar').forEach(card => {
+        card.classList.toggle('selected', card.dataset.peerId === id);
+      });
+    }
+
+    function renderQueueTab(snap) {
+      const active = snap.active_transfers || [];
+      const activeSec = document.getElementById('queueActiveSection');
+      const activeList = document.getElementById('queueActiveList');
+      activeSec.classList.toggle('hidden', !active.length);
+      if (active.length) {
+        activeList.innerHTML = active.map(t => `
+          <div class="track-row">
+            <div class="track-left">
+              <div class="track-index" style="color:var(--accent);">&#9654;</div>
+              <div class="track-info">
+                <div class="track-title">${escapeHtml(t.folder_name)}</div>
+                <div class="track-sub">${escapeHtml(t.peer_label)} • ${escapeHtml(t.current_file || t.phase)}</div>
+              </div>
+            </div>
+            <div class="track-right tabular">
+              <span class="conn-tag wired">${(t.speed_mbps || 0).toFixed(1)} MB/s</span>
+              <span style="font-size:12px; color:var(--muted);">${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}</span>
+              <button class="pill-btn sm" onclick="cancelActiveTransfer('${escapeHtml(t.transfer_id)}')">Cancel</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const queue = snap.queue || [];
+      const qSig = JSON.stringify(queue);
+      if (qSig !== lastQueueSig) {
+        lastQueueSig = qSig;
+        const qList = document.getElementById('queueUpNextList');
+        if (!queue.length) {
+          qList.innerHTML = '<div class="empty-msg">Queue is empty. Select a peer on the Drop tab and choose folders to queue.</div>';
+        } else {
+          qList.innerHTML = queue.map((item, idx) => `
+            <div class="track-row">
+              <div class="track-left">
+                <div class="track-index tabular">${idx + 1}</div>
+                <div class="track-info">
+                  <div class="track-title">${escapeHtml(item.folder_name)}</div>
+                  <div class="track-sub">${escapeHtml(item.peer_label)} • ${item.total_files.toLocaleString()} files • ${fmtBytes(item.total_bytes)}</div>
+                </div>
+              </div>
+              <div class="track-right">
+                <button class="icon-btn" onclick="moveQueueItem('${escapeHtml(item.id)}', -1)" title="Move Up">&uarr;</button>
+                <button class="icon-btn" onclick="moveQueueItem('${escapeHtml(item.id)}', 1)" title="Move Down">&darr;</button>
+                <button class="icon-btn danger" onclick="removeQueueItem('${escapeHtml(item.id)}')" title="Remove">&times;</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      const recent = snap.recent_transfers || [];
+      const rSig = JSON.stringify(recent.slice(0, 12));
+      if (rSig !== lastRecentSig) {
+        lastRecentSig = rSig;
+        const recSec = document.getElementById('queueRecentSection');
+        const recList = document.getElementById('queueRecentList');
+        recSec.classList.toggle('hidden', !recent.length);
+        if (recent.length) {
+          recList.innerHTML = recent.slice(0, 12).map(t => {
+            const ok = t.phase === 'completed';
+            const badgeCls = ok ? 'wired' : 'wifi';
+            const statusText = ok ? `${(t.speed_mbps || 0).toFixed(1)} MB/s` : (t.error || t.phase);
+            return `
+              <div class="track-row">
+                <div class="track-left">
+                  <div class="track-index">${ok ? '&#10003;' : '!'}</div>
+                  <div class="track-info">
+                    <div class="track-title">${escapeHtml(t.folder_name)}</div>
+                    <div class="track-sub">${escapeHtml(t.peer_label)} • ${fmtBytes(t.bytes_transferred)} • ${(t.files_completed || 0).toLocaleString()} files${t.files_skipped ? ` (${t.files_skipped.toLocaleString()} skipped)` : ''}</div>
+                  </div>
+                </div>
+                <div class="track-right">
+                  <span class="conn-tag ${badgeCls} tabular">${escapeHtml(statusText)}</span>
+                  <button class="pill-btn sm" onclick="openReceiveFolder('${escapeHtml(t.folder_name)}')">Open Folder</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function renderSharedFolders(shares) {
+      const sig = JSON.stringify(shares);
+      if (sig === lastSharesSig) return;
+      lastSharesSig = sig;
+
+      const el = document.getElementById('sharedFoldersList');
+      if (!shares.length) {
+        el.innerHTML = '<div class="empty-msg">No folders shared yet. Click + Add Folder to let the second PC download them.</div>';
+        return;
+      }
+      el.innerHTML = shares.map(s => {
+        const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files • ${fmtBytes(s.total_bytes)}`;
+        return `
+          <div class="track-row">
+            <div class="track-left">
+              <div class="track-info">
+                <div class="track-title">${escapeHtml(s.name)}</div>
+                <div class="track-sub mono">${escapeHtml(s.path)} • ${escapeHtml(meta)}</div>
+              </div>
+            </div>
+            <div class="track-right">
+              <button class="icon-btn danger" onclick="removeShare('${escapeHtml(s.id)}')" title="Remove">&times;</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderBottomDock(snap) {
+      const active = (snap.active_transfers || [])[0];
+      const net = snap.network;
+      const tag = document.getElementById('dockStatusTag');
+      const cancelBtn = document.getElementById('dockCancelBtn');
+
+      if (!active) {
+        document.getElementById('dockTitle').textContent = 'Ready to drop';
+        document.getElementById('dockSub').textContent = net.is_apipa
+          ? 'Direct Ethernet standby'
+          : (net.wifi_only ? 'Wi-Fi fallback standby' : 'Wired standby');
+        document.getElementById('dockData').textContent = '0.00 / 0.00 GB';
+        document.getElementById('dockSpeed').innerHTML = '<strong>0.0 MB/s</strong>';
+        document.getElementById('dockFiles').textContent = '0 / 0 files';
+        document.getElementById('dockEta').textContent = 'ETA --';
+        document.getElementById('dockProgressFill').style.width = '0%';
+        cancelBtn.classList.add('hidden');
+        tag.className = `conn-tag ${net.is_apipa ? 'wired' : 'wifi'}`;
+        tag.textContent = net.is_apipa ? 'Wired' : (net.wifi_only ? 'Wi-Fi' : 'Standby');
+        return;
+      }
+
+      const total = active.total_bytes || 0;
+      const done = active.bytes_transferred || 0;
+      const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
+
+      document.getElementById('dockTitle').textContent = active.current_file
+        ? `${active.folder_name} — ${active.current_file}`
+        : active.folder_name;
+      document.getElementById('dockSub').textContent =
+        active.direction === 'send' || active.direction === 'mode_a_download'
+          ? `To ${active.peer_label}`
+          : `From ${active.peer_label}`;
+      document.getElementById('dockData').textContent =
+        total > 0 ? `${fmtBytes(done)} / ${fmtBytes(total)}` : fmtBytes(done);
+      document.getElementById('dockSpeed').innerHTML = `<strong>${(active.speed_mbps || 0).toFixed(1)} MB/s</strong>`;
+      document.getElementById('dockFiles').textContent =
+        active.total_files > 0
+          ? `${(active.files_completed || 0).toLocaleString()} / ${active.total_files.toLocaleString()} files`
+          : `${(active.files_completed || 0).toLocaleString()} files`;
+      document.getElementById('dockEta').textContent = fmtEta(active.eta_seconds);
+      document.getElementById('dockProgressFill').style.width = pct.toFixed(1) + '%';
+
+      cancelBtn.classList.remove('hidden');
+      tag.className = 'conn-tag wired';
+      tag.textContent = total > 0 ? `${pct.toFixed(0)}%` : 'Active';
+    }
+
+    function renderIncomingSheet(pending) {
+      const modal = document.getElementById('incomingModal');
+      if (!pending.length) {
+        activeIncomingId = null;
+        modal.classList.remove('open');
+        return;
+      }
+      const p = pending[0];
+      activeIncomingId = p.transfer_id;
+      document.getElementById('incomingSub').textContent =
+        `${p.sender_hostname} (${p.sender_ip}) wants to send you a folder`;
+      document.getElementById('incomingDetails').textContent =
+        `"${p.folder_name}" • ${fmtBytes(p.total_bytes)} • ${p.total_files.toLocaleString()} files`;
+      modal.classList.add('open');
+    }
+
+    async function respondCurrentIncoming(accept) {
+      if (!activeIncomingId) return;
+      try {
+        await apiJson('/api/transfer/respond', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transfer_id: activeIncomingId, accept })
+        });
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    function handleNetPillClick() {
+      if (latestState && !latestState.network.ready && !latestState.network.wifi_only) {
+        runAutoFix();
+      } else {
+        switchTab('settings');
+      }
+    }
+
+    async function refreshInterfaces(notify = false) {
+      try {
+        const res = await apiJson('/api/interfaces');
+        if (latestState) {
+          latestState.network.interfaces = res.interfaces;
+          latestState.network.preferred_ip = res.preferred_ip;
+          lastIfacesSig = '';
+          renderInterfacesDropdown(latestState.network);
+        }
+        if (notify) showToast('Network interfaces refreshed');
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function selectInterfaceOverride() {
+      const ip = document.getElementById('settingsIfaceSelect').value;
+      try {
+        await apiJson('/api/interfaces/select', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ip: ip || null })
+        });
+        showToast(ip ? `Switched active interface to ${ip}` : 'Switched to automatic Ethernet priority');
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function runAutoFix() {
+      const btn = document.getElementById('settingsFixFwBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running Fix...';
+      try {
+        const net = await apiJson('/api/network/autofix', { method: 'POST' });
+        showToast(net.ready ? 'Firewall & Ethernet configured' : net.status_label);
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Fix Firewall';
+      }
+    }
+
+    async function pickFoldersNative() {
+      if (!selectedPeerId) {
+        showToast('Wait for a peer or use Connect by IP first');
+        return;
+      }
+      try {
+        const res = await apiJson('/api/pick-folder?title=Select%20Folder%20to%20Send', { method: 'POST' });
+        if (res.cancelled || !res.path) return;
+        await queueFolders([res.path]);
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function queueFolders(paths) {
+      if (!selectedPeerId || !paths.length) return;
+      try {
+        const res = await apiJson('/api/queue/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            peer_id: selectedPeerId,
+            folder_paths: paths,
+            conflict_mode: conflictPref
+          })
+        });
+        showToast(`Queued ${res.queued} folder${res.queued === 1 ? '' : 's'}`);
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function moveQueueItem(id, delta) {
+      await apiJson(`/api/queue/${encodeURIComponent(id)}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delta })
+      });
+    }
+
+    async function removeQueueItem(id) {
+      await fetch(`/api/queue/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
+
+    async function cancelActiveTransfer(tid = null) {
+      await apiJson('/api/transfer/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transfer_id: tid })
+      });
+      showToast('Cancelling transfer...');
+    }
+
+    async function pickShareFolderNative() {
+      try {
+        const res = await apiJson('/api/pick-folder?title=Select%20Folder%20to%20Share', { method: 'POST' });
+        if (res.cancelled || !res.path) return;
+        await apiJson('/api/shares', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: res.path })
+        });
+        showToast('Folder shared');
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function removeShare(id) {
+      await fetch(`/api/shares/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
+
+    async function copyBrowserLink() {
+      const txt = document.getElementById('browserLinkUrl').textContent;
+      if (!txt.startsWith('http')) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        const btn = document.getElementById('copyLinkBtn');
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy Link'; }, 1600);
+      } catch {
+        showToast('Copy failed');
+      }
+    }
+
+    async function pickReceiveFolderNative() {
+      try {
+        const res = await apiJson('/api/pick-folder?title=Select%20Receive%20Destination', { method: 'POST' });
+        if (res.cancelled || !res.path) return;
+        document.getElementById('settingsRecvDir').value = res.path;
+        recvDirDirty = false;
+        await saveReceiveDir();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function saveReceiveDir() {
+      const dir = document.getElementById('settingsRecvDir').value.trim();
+      try {
+        await apiJson('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receive_dir: dir })
+        });
+        recvDirDirty = false;
+        showToast('Receive destination saved');
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    function saveConflictPref() {
+      conflictPref = document.getElementById('settingsConflict').value;
+      showToast('Conflict policy updated');
+    }
+
+    async function toggleAutoAccept() {
+      const autoAccept = document.getElementById('settingsAutoAccept').checked;
+      try {
+        await apiJson('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auto_accept: autoAccept })
+        });
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function openReceiveFolder(folderName = null) {
+      try {
+        await apiJson('/api/open-folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder_name: folderName })
+        });
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    function openConnectIpModal() {
+      document.getElementById('connectIpModal').classList.add('open');
+      setTimeout(() => document.getElementById('manualIpField').focus(), 50);
+    }
+    function closeConnectIpModal() {
+      document.getElementById('connectIpModal').classList.remove('open');
+    }
+    async function submitManualIp() {
+      const ip = document.getElementById('manualIpField').value.trim();
+      if (!ip) return;
+      try {
+        const peer = await apiJson('/api/peers/manual', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ip })
+        });
+        selectedPeerId = peer.instance_id;
+        document.getElementById('manualIpField').value = '';
+        closeConnectIpModal();
+        showToast(`Added ${peer.ip}`);
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    // In-App Multi-Folder Picker
+    async function openMultiPickerModal() {
+      if (!selectedPeerId) {
+        showToast('Select or connect a peer first');
+        return;
+      }
+      fsSelectedPaths.clear();
+      updateFsCount();
+      document.getElementById('fsModal').classList.add('open');
+      await browseFs('');
+    }
+    function closeMultiPickerModal() {
+      document.getElementById('fsModal').classList.remove('open');
+    }
+    function updateFsCount() {
+      document.getElementById('fsSelectedCount').textContent = `${fsSelectedPaths.size} selected`;
+    }
+    async function browseFs(path) {
+      try {
+        const data = await apiJson(`/api/fs/list?path=${encodeURIComponent(path)}`);
+        fsCurrentPath = data.current_path || '';
+        fsParentPath = data.parent_path || null;
+        document.getElementById('fsPathBox').value = fsCurrentPath || 'Computer Drives';
+        document.getElementById('fsUpBtn').disabled = !fsCurrentPath;
+        const list = document.getElementById('fsEntries');
+        if (!data.entries.length) {
+          list.innerHTML = '<div class="empty-msg">No subfolders here.</div>';
+          return;
+        }
+        list.innerHTML = data.entries.map(e => {
+          const checked = fsSelectedPaths.has(e.path) ? 'checked' : '';
+          const pathArg = JSON.stringify(e.path).replace(/"/g, '&quot;');
+          return `
+            <div class="track-row" style="cursor:pointer;" ondblclick="browseFs(${pathArg})">
+              <div class="track-left" onclick="browseFs(${pathArg})">
+                <div class="track-info"><div class="track-title">${escapeHtml(e.name)}</div></div>
+              </div>
+              <div class="track-right">
+                <input type="checkbox" ${checked} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;"
+                       onchange="toggleFsPath(${pathArg}, this.checked)" />
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+    function browseFsParent() {
+      if (fsParentPath) browseFs(fsParentPath);
+      else browseFs('');
+    }
+    function toggleFsPath(path, checked) {
+      if (checked) fsSelectedPaths.add(path);
+      else fsSelectedPaths.delete(path);
+      updateFsCount();
+    }
+    async function confirmMultiPicker() {
+      const list = Array.from(fsSelectedPaths);
+      if (!list.length && fsCurrentPath) list.push(fsCurrentPath);
+      if (!list.length) {
+        showToast('Select at least one folder');
+        return;
+      }
+      closeMultiPickerModal();
+      await queueFolders(list);
+    }
+
+    // Desktop Stage Drag & Drop (Direct Explorer Drop onto Window / Peer Avatar)
+    function setupDesktopDragDrop() {
+      const stage = document.getElementById('mainStage');
+      const overlay = document.getElementById('dropOverlay');
+      let dragDepth = 0;
+
+      stage.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragDepth++;
+        if (currentTab === 'drop' && selectedPeerId) {
+          overlay.classList.add('active');
+        }
+      });
+      stage.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        const card = e.target.closest('.peer-avatar');
+        document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+        if (card) {
+          card.classList.add('drop-hover');
+          selectPeer(card.dataset.peerId);
+        }
+      });
+      stage.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          overlay.classList.remove('active');
+          document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+        }
+      });
+      stage.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        overlay.classList.remove('active');
+        document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+        if (currentTab !== 'drop') return;
+        if (!selectedPeerId) {
+          showToast('Connect or select a peer first');
+          return;
+        }
+        const items = await collectDroppedItems(e.dataTransfer);
+        if (!items.length) return;
+        await streamDroppedItemsToPeer(selectedPeerId, items);
+      });
+    }
+
+    async function streamDroppedItemsToPeer(peerId, items) {
+      const totalFiles = items.length;
+      const totalBytes = items.reduce((acc, it) => acc + it.file.size, 0);
+      const folderName = (items[0].relPath.split('/')[0]) || 'Dropped Files';
+      const form = new FormData();
+      for (const it of items) {
+        form.append('path', it.relPath);
+        form.append('size', String(it.file.size));
+        form.append('file', it.file, it.file.name);
+      }
+      const url = `/api/transfer/drop-upload?peer_id=${encodeURIComponent(peerId)}&folder_name=${encodeURIComponent(folderName)}&total_bytes=${totalBytes}&total_files=${totalFiles}&conflict_mode=${encodeURIComponent(conflictPref)}`;
+      showToast(`Sending ${folderName}...`);
+      try {
+        await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', url, true);
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            else {
+              let msg = `Error (${xhr.status})`;
+              try { msg = JSON.parse(xhr.responseText).error || msg; } catch {}
+              reject(new Error(msg));
+            }
+          };
+          xhr.onerror = () => reject(new Error('Drop upload failed'));
+          xhr.send(form);
+        });
+        showToast(`Sent ${folderName}`);
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function shutdownApp() {
+      try {
+        await apiJson('/api/shutdown', { method: 'POST' });
+        if (sseSource) sseSource.close();
+        document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#A7A7A7;font-size:14px;">WireDrop closed.</div>';
+        setTimeout(() => window.close(), 250);
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    // =========================================================
+    // SHARED RECURSIVE ENTRY COLLECTOR + REMOTE BROWSER PORTAL
+    // =========================================================
+    function readAllEntries(reader) {
+      return new Promise((resolve, reject) => {
+        const all = [];
+        function step() {
+          reader.readEntries(entries => {
+            if (!entries.length) resolve(all);
+            else { all.push(...entries); step(); }
+          }, reject);
+        }
+        step();
+      });
+    }
+
+    async function traverseEntry(entry, out) {
+      if (entry.isFile) {
+        const file = await new Promise((res, rej) => entry.file(res, rej));
+        const rel = (entry.fullPath || ('/' + file.name)).replace(/^\/+/, '');
+        out.push({ file, relPath: rel });
+      } else if (entry.isDirectory) {
+        const children = await readAllEntries(entry.createReader());
+        for (const child of children) await traverseEntry(child, out);
+      }
+    }
+
+    async function collectDroppedItems(dt) {
+      const out = [];
+      if (dt.items && dt.items.length) {
+        const entries = [];
+        for (const item of dt.items) {
+          if (item.webkitGetAsEntry) {
+            const entry = item.webkitGetAsEntry();
+            if (entry) entries.push(entry);
+          }
+        }
+        if (entries.length) {
+          for (const entry of entries) await traverseEntry(entry, out);
+          return out;
+        }
+      }
+      for (const f of Array.from(dt.files || [])) {
+        out.push({ file: f, relPath: f.webkitRelativePath || f.name });
+      }
+      return out;
+    }
+
+    async function loadRemoteShares() {
+      try {
+        const shares = await apiJson('/api/mode-a/shares');
+        const el = document.getElementById('remoteSharesList');
+        if (!shares.length) {
+          el.innerHTML = '<div class="empty-msg">No folders shared by host yet.</div>';
+          return;
+        }
+        el.innerHTML = shares.map(s => {
+          const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files • ${fmtBytes(s.total_bytes)}`;
+          return `
+            <div class="track-row">
+              <div class="track-left">
+                <div class="track-info">
+                  <div class="track-title">${escapeHtml(s.name)}</div>
+                  <div class="track-sub">${escapeHtml(meta)}</div>
+                </div>
+              </div>
+              <div class="track-right">
+                <button class="pill-btn sm" onclick="browseRemoteShare('${escapeHtml(s.id)}', '')">Browse</button>
+                <a class="pill-btn primary sm" href="/api/mode-a/download?id=${encodeURIComponent(s.id)}">Download</a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch {}
+    }
+
+    async function browseRemoteShare(shareId, sub) {
+      try {
+        const data = await apiJson(`/api/mode-a/browse?id=${encodeURIComponent(shareId)}&sub=${encodeURIComponent(sub)}`);
+        document.getElementById('remoteBrowseBox').classList.remove('hidden');
+        document.getElementById('remoteBrowseTitle').textContent =
+          data.current_sub ? `${data.share_name} / ${data.current_sub}` : data.share_name;
+        const el = document.getElementById('remoteBrowseList');
+        let html = '';
+        if (data.current_sub) {
+          const parts = data.current_sub.split('/');
+          parts.pop();
+          html += `
+            <div class="track-row">
+              <button class="pill-btn sm" onclick="browseRemoteShare('${escapeHtml(shareId)}', '${escapeHtml(parts.join('/'))}')">.. Up</button>
+              <a class="pill-btn primary sm" href="/api/mode-a/download?id=${encodeURIComponent(shareId)}&sub=${encodeURIComponent(data.current_sub)}">Download Folder</a>
+            </div>
+          `;
+        }
+        html += data.entries.map(e => {
+          if (e.is_dir) {
+            return `
+              <div class="track-row">
+                <div class="track-left"><div class="track-info"><div class="track-title">${escapeHtml(e.name)}</div></div></div>
+                <div class="track-right">
+                  <button class="pill-btn sm" onclick="browseRemoteShare('${escapeHtml(shareId)}', ${JSON.stringify(e.sub_path).replace(/"/g, '&quot;')})">Open</button>
+                  <a class="pill-btn primary sm" href="/api/mode-a/download?id=${encodeURIComponent(shareId)}&sub=${encodeURIComponent(e.sub_path)}">Download</a>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="track-row">
+              <div class="track-left"><div class="track-info"><div class="track-title">${escapeHtml(e.name)}</div><div class="track-sub">${fmtBytes(e.size)}</div></div></div>
+              <a class="pill-btn sm" href="/api/mode-a/download?id=${encodeURIComponent(shareId)}&sub=${encodeURIComponent(e.sub_path)}">Download</a>
+            </div>
+          `;
+        }).join('');
+        el.innerHTML = html || '<div class="empty-msg">Empty folder.</div>';
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    function closeRemoteBrowser() {
+      document.getElementById('remoteBrowseBox').classList.add('hidden');
+    }
+
+    function setupRemoteDropzone() {
+      const dz = document.getElementById('remoteDropzone');
+      const folderIn = document.getElementById('remoteFolderInput');
+      const fileIn = document.getElementById('remoteFileInput');
+
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', async e => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        const items = await collectDroppedItems(e.dataTransfer);
+        if (items.length) await uploadRemoteBatches(items);
+      });
+      folderIn.addEventListener('change', async () => {
+        const list = Array.from(folderIn.files || []).map(f => ({ file: f, relPath: f.webkitRelativePath || f.name }));
+        folderIn.value = '';
+        if (list.length) await uploadRemoteBatches(list);
+      });
+      fileIn.addEventListener('change', async () => {
+        const list = Array.from(fileIn.files || []).map(f => ({ file: f, relPath: f.webkitRelativePath || f.name }));
+        fileIn.value = '';
+        if (list.length) await uploadRemoteBatches(list);
+      });
+    }
+
+    function uploadBatchXhr(url, formData, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.upload.onprogress = ev => { if (ev.lengthComputable) onProgress(ev.loaded, ev.total); };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try { resolve(JSON.parse(xhr.responseText)); } catch { resolve({}); }
+          } else {
+            let msg = `Error (${xhr.status})`;
+            try { msg = JSON.parse(xhr.responseText).error || msg; } catch {}
+            reject(new Error(msg));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Connection interrupted'));
+        xhr.send(formData);
+      });
+    }
+
+    async function uploadRemoteBatches(items) {
+      const totalFiles = items.length;
+      const totalBytes = items.reduce((a, it) => a + it.file.size, 0);
+      const firstRoot = (items[0].relPath.split('/')[0]) || 'Browser Upload';
+      const transferId = 'up-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8);
+      const conflictMode = document.getElementById('remoteConflictSelect').value;
+
+      document.getElementById('remoteUploadBox').classList.remove('hidden');
+      document.getElementById('ruTitle').textContent = firstRoot;
+
+      const batches = [];
+      let cur = [];
+      let curBytes = 0;
+      for (const it of items) {
+        if (cur.length >= 40 || (cur.length > 0 && curBytes + it.file.size > 67108864)) {
+          batches.push(cur); cur = []; curBytes = 0;
+        }
+        cur.push(it); curBytes += it.file.size;
+      }
+      if (cur.length) batches.push(cur);
+
+      let doneBytes = 0;
+      let doneFiles = 0;
+      const t0 = performance.now();
+
+      try {
+        for (let i = 0; i < batches.length; i++) {
+          const b = batches[i];
+          const bBytes = b.reduce((a, x) => a + x.file.size, 0);
+          const form = new FormData();
+          for (const e of b) {
+            form.append('path', e.relPath);
+            form.append('size', String(e.file.size));
+            form.append('file', e.file, e.file.name);
+          }
+          document.getElementById('ruCurrent').textContent = b[0].relPath;
+          const isLast = i === batches.length - 1;
+          const url = `/api/mode-a/upload?transfer_id=${encodeURIComponent(transferId)}&folder_name=${encodeURIComponent(firstRoot)}&total_bytes=${totalBytes}&total_files=${totalFiles}&conflict_mode=${encodeURIComponent(conflictMode)}&batch_done=${isLast}`;
+
+          await uploadBatchXhr(url, form, (loaded, total) => {
+            const frac = total > 0 ? Math.min(1, loaded / total) : 1;
+            const approx = doneBytes + Math.round(bBytes * frac);
+            const sec = Math.max(0.05, (performance.now() - t0) / 1000);
+            const mbps = (approx / sec) / 1048576;
+            const pct = totalBytes > 0 ? Math.min(100, (approx / totalBytes) * 100) : 100;
+            const eta = mbps > 0.01 ? ((totalBytes - approx) / (mbps * 1048576)) : null;
+
+            document.getElementById('ruFill').style.width = pct.toFixed(1) + '%';
+            document.getElementById('ruPct').textContent = pct.toFixed(0) + '%';
+            document.getElementById('ruSpeed').innerHTML = `<strong>${mbps.toFixed(1)} MB/s</strong>`;
+            document.getElementById('ruBytes').textContent = `${fmtBytes(approx)} / ${fmtBytes(totalBytes)}`;
+            document.getElementById('ruFiles').textContent = `${doneFiles.toLocaleString()} / ${totalFiles.toLocaleString()} files`;
+            document.getElementById('ruEta').textContent = fmtEta(eta);
+          });
+
+          doneBytes += bBytes;
+          doneFiles += b.length;
+        }
+        document.getElementById('ruFill').style.width = '100%';
+        document.getElementById('ruPct').textContent = 'Done';
+        document.getElementById('ruFiles').textContent = `${totalFiles.toLocaleString()} / ${totalFiles.toLocaleString()} files`;
+        document.getElementById('ruCurrent').textContent = 'Saved to host';
+        showToast(`Uploaded ${totalFiles.toLocaleString()} files`);
+      } catch (e) {
+        document.getElementById('ruCurrent').textContent = e.message;
+        showToast(e.message);
+      }
+    }
+
+    init().catch(e => showToast(e.message));
+  </script>
+</body>
+</html>

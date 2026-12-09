@@ -1,0 +1,28 @@
+[package]
+name = "wiredrop"
+version = "0.1.0"
+edition = "2021"
+description = "Portable Windows direct-Ethernet folder transfer utility"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "fs", "macros", "sync", "time", "signal"] }
+axum = { version = "0.8", features = ["multipart"] }
+tower-http = { version = "0.6", features = ["cors"] }
+tokio-util = { version = "0.7", features = ["io", "io-util"] }
+futures-core = "0.3"
+tar = "0.4"
+if-addrs = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+percent-encoding = "2"
+
+[dev-dependencies]
+sha2 = "0.10"
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
