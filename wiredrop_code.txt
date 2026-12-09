@@ -8,25 +8,22 @@
   <title>WireDrop</title>
   <style>
     :root {
-      --bg-outer: #000000;
+      --bg-outer: #0A0A0A;
       --surface: #121212;
       --elevated: #1A1A1A;
-      --elevated-hover: #242424;
+      --elevated-hover: #222222;
+      --circle-bg: #1E1E1E;
       --border: rgba(255, 255, 255, 0.07);
       --border-strong: rgba(255, 255, 255, 0.14);
       --accent: #1DB954;
-      --accent-hover: #1ed760;
-      --accent-soft: rgba(29, 185, 84, 0.14);
+      --accent-hover: #1ED760;
       --amber: #F59E0B;
-      --amber-soft: rgba(245, 158, 11, 0.14);
       --red: #EF4444;
-      --red-soft: rgba(239, 68, 68, 0.14);
       --text: #FFFFFF;
-      --muted: #A7A7A7;
-      --dim: #6B6B6B;
+      --muted: #8E8E93;
       --radius: 12px;
       --gap: 8px;
-      --font: "Segoe UI Variable", "Inter", system-ui, -apple-system, sans-serif;
+      --font: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
@@ -41,6 +38,8 @@
       background: var(--bg-outer);
       color: var(--text);
       font-family: var(--font);
+      font-size: 13px;
+      font-weight: 400;
       -webkit-font-smoothing: antialiased;
       user-select: none;
     }
@@ -50,11 +49,11 @@
     }
 
     /* ============================================================
-       3-ZONE SPOTIFY SHELL
+       3-ZONE DESKTOP SHELL
     ============================================================ */
     .app-shell {
       display: grid;
-      grid-template-rows: 1fr 76px;
+      grid-template-rows: 1fr 60px;
       gap: var(--gap);
       padding: var(--gap);
       height: 100vh;
@@ -100,21 +99,22 @@
       height: 28px;
       border-radius: 8px;
       background: var(--accent);
-      color: #000;
+      color: #000000;
       display: grid;
       place-items: center;
       flex-shrink: 0;
     }
 
     .brand-title {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.3px;
-      line-height: 1.1;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
     }
 
     .brand-host {
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -123,8 +123,8 @@
     }
 
     .status-dot {
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: var(--amber);
       flex-shrink: 0;
@@ -146,9 +146,9 @@
       border: none;
       color: var(--muted);
       font-family: inherit;
-      font-size: 13.5px;
-      font-weight: 600;
-      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 12px;
       border-radius: 8px;
       cursor: pointer;
       display: flex;
@@ -175,11 +175,11 @@
 
     .nav-badge {
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       padding: 1px 7px;
       border-radius: 999px;
       background: var(--accent);
-      color: #000;
+      color: #000000;
     }
 
     .sidebar-footer {
@@ -197,14 +197,14 @@
       background: var(--elevated);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 7px 10px;
+      padding: 6px 10px;
       display: flex;
       align-items: center;
       gap: 7px;
       cursor: pointer;
       color: var(--text);
       font-size: 11.5px;
-      font-weight: 600;
+      font-weight: 500;
       font-family: inherit;
       transition: background 150ms ease;
     }
@@ -216,8 +216,8 @@
     }
 
     .icon-btn {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--elevated);
@@ -260,7 +260,7 @@
 
     .stage-scroll::-webkit-scrollbar { width: 8px; }
     .stage-scroll::-webkit-scrollbar-thumb {
-      background: rgba(255,255,255,0.14);
+      background: rgba(255, 255, 255, 0.14);
       border-radius: 999px;
     }
 
@@ -269,18 +269,19 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .stage-title {
       margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.4px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
     }
 
     .stage-sub {
-      font-size: 13px;
+      font-size: 12px;
+      font-weight: 400;
       color: var(--muted);
       margin-top: 2px;
     }
@@ -289,45 +290,39 @@
     .pill-btn {
       font-family: inherit;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 500;
       border-radius: 999px;
       border: 1px solid var(--border-strong);
       background: var(--elevated);
       color: var(--text);
-      padding: 9px 18px;
+      padding: 8px 18px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 7px;
       text-decoration: none;
-      transition: background 150ms ease, transform 120ms ease, border-color 150ms ease;
+      transition: background 150ms ease, border-color 150ms ease;
     }
     .pill-btn:hover { background: var(--elevated-hover); }
-    .pill-btn:active { transform: scale(0.98); }
     .pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .pill-btn.primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #000;
+      color: #000000;
     }
     .pill-btn.primary:hover {
       background: var(--accent-hover);
       border-color: var(--accent-hover);
     }
 
-    .pill-btn.amber {
-      background: var(--amber-soft);
-      border-color: rgba(245, 158, 11, 0.35);
-      color: #FCD34D;
-    }
-
     .pill-btn.ghost {
       background: transparent;
       border-color: transparent;
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 500;
+      padding: 6px 12px;
     }
     .pill-btn.ghost:hover {
       background: var(--elevated);
@@ -340,7 +335,7 @@
     }
 
     /* ============================================================
-       TAB 1: AIRDROP RADAR & PEER DROP
+       TAB 1: DROP (CLEAN CIRCULAR AIRDROP RADAR)
     ============================================================ */
     .drop-stage {
       height: 100%;
@@ -348,8 +343,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      min-height: 460px;
-      padding: 8px 0 4px;
+      min-height: 440px;
+      padding: 6px 0 4px;
     }
 
     .drop-top-meta {
@@ -362,7 +357,7 @@
       width: 100%;
       max-width: 680px;
       flex: 1;
-      min-height: 290px;
+      min-height: 280px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -371,50 +366,51 @@
     .radar-ring {
       position: absolute;
       border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.05);
       pointer-events: none;
     }
-    .radar-ring.r1 { width: 140px; height: 140px; }
-    .radar-ring.r2 { width: 250px; height: 250px; }
-    .radar-ring.r3 { width: 370px; height: 370px; }
+    .radar-ring.r1 { width: 130px; height: 130px; }
+    .radar-ring.r2 { width: 240px; height: 240px; }
+    .radar-ring.r3 { width: 360px; height: 360px; }
 
     .radar-pulse {
       position: absolute;
-      width: 140px;
-      height: 140px;
+      width: 130px;
+      height: 130px;
       border-radius: 50%;
-      border: 1px solid rgba(29, 185, 84, 0.32);
+      border: 1px solid rgba(29, 185, 84, 0.25);
       pointer-events: none;
-      animation: radarPulse 3.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+      animation: radarPulse 3.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
     }
 
     @keyframes radarPulse {
-      0% { transform: scale(0.95); opacity: 0.7; }
-      100% { transform: scale(2.75); opacity: 0; }
+      0% { transform: scale(0.95); opacity: 0.6; }
+      100% { transform: scale(2.8); opacity: 0; }
     }
 
     .center-node {
-      width: 82px;
-      height: 82px;
-      border-radius: 50%;
-      background: var(--elevated);
-      border: 1px solid var(--border-strong);
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 4px;
+      gap: 6px;
       z-index: 2;
     }
 
-    .center-node-label {
-      font-size: 10.5px;
+    .center-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--circle-bg);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
       color: var(--muted);
-      font-weight: 600;
-      max-width: 68px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    }
+
+    .center-node-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
     }
 
     .peers-orbit {
@@ -422,106 +418,82 @@
       z-index: 3;
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      gap: 18px;
+      gap: 28px;
       width: 100%;
       padding: 12px 16px;
     }
 
-    .peer-avatar {
-      width: 148px;
-      background: var(--elevated);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 12px;
+    .peer-node {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       cursor: pointer;
-      transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
-    }
-
-    .peer-avatar:hover {
-      background: var(--elevated-hover);
-      transform: translateY(-2px);
-    }
-
-    .peer-avatar.selected {
-      border-color: var(--accent);
-      background: #1B2820;
-    }
-
-    .peer-avatar.drop-hover {
-      border-color: var(--accent);
-      background: rgba(29, 185, 84, 0.22);
-      transform: scale(1.03);
+      background: transparent;
+      border: none;
+      padding: 4px 8px;
+      width: 116px;
     }
 
     .peer-circle {
-      width: 48px;
-      height: 48px;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
-      background: #242424;
+      background: var(--circle-bg);
+      border: 2px solid transparent;
       display: grid;
       place-items: center;
       color: var(--text);
+      transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
     }
-    .peer-avatar.selected .peer-circle {
-      background: var(--accent);
-      color: #000;
+
+    .peer-node:hover .peer-circle {
+      background: #282828;
+    }
+
+    .peer-node.selected .peer-circle {
+      border-color: var(--accent);
+    }
+
+    .peer-node.drop-hover .peer-circle {
+      border-color: var(--accent);
+      transform: scale(1.06);
     }
 
     .peer-hostname {
       font-size: 13px;
-      font-weight: 700;
-      max-width: 128px;
+      font-weight: 600;
+      color: var(--text);
+      max-width: 112px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      text-align: center;
     }
 
-    .conn-tag {
+    .peer-link-type {
       font-size: 11px;
-      font-weight: 700;
-      padding: 2px 9px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .conn-tag.wired {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-    .conn-tag.wifi {
-      background: var(--amber-soft);
-      color: var(--amber);
+      font-weight: 400;
+      color: var(--muted);
+      line-height: 1;
     }
 
     .drop-actions {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       z-index: 3;
-    }
-
-    .drop-btn-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      justify-content: center;
     }
 
     .drop-overlay {
       position: absolute;
       inset: 12px;
       border-radius: 10px;
-      border: 2px dashed var(--accent);
-      background: rgba(18, 18, 18, 0.92);
+      border: 1.5px dashed var(--accent);
+      background: rgba(18, 18, 18, 0.94);
       display: none;
       flex-direction: column;
       align-items: center;
@@ -533,15 +505,15 @@
     .drop-overlay.active { display: flex; }
 
     /* ============================================================
-       TAB 2: QUEUE & HISTORY (SPOTIFY UP NEXT)
+       TAB 2: QUEUE & HISTORY
     ============================================================ */
     .section-label {
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 11.5px;
+      font-weight: 500;
       text-transform: uppercase;
-      letter-spacing: 0.7px;
+      letter-spacing: 0.04em;
       color: var(--muted);
-      margin: 18px 0 10px;
+      margin: 18px 0 8px;
     }
     .section-label:first-child { margin-top: 0; }
 
@@ -573,9 +545,9 @@
     }
 
     .track-index {
-      width: 22px;
+      width: 20px;
       text-align: center;
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--muted);
       flex-shrink: 0;
     }
@@ -583,15 +555,16 @@
     .track-info { min-width: 0; flex: 1; }
 
     .track-title {
-      font-size: 13.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .track-sub {
-      font-size: 12px;
+      font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -601,8 +574,21 @@
     .track-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 12px;
       flex-shrink: 0;
+    }
+
+    .inline-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     /* ============================================================
@@ -612,7 +598,7 @@
       background: var(--elevated);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 18px;
+      padding: 14px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -622,8 +608,8 @@
 
     .link-url {
       font-family: var(--mono);
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 500;
       color: var(--accent);
       word-break: break-all;
     }
@@ -639,11 +625,11 @@
     }
     .dropzone-box.dragover {
       border-color: var(--accent);
-      background: #1B2820;
+      background: #1B1B1B;
     }
 
     /* ============================================================
-       TAB 4: SETTINGS (SPOTIFY ROWS)
+       TAB 4: SETTINGS
     ============================================================ */
     .settings-group {
       background: var(--elevated);
@@ -657,18 +643,19 @@
       align-items: center;
       justify-content: space-between;
       gap: 18px;
-      padding: 15px 18px;
+      padding: 14px 18px;
       border-bottom: 1px solid var(--border);
     }
     .setting-row:last-child { border-bottom: none; }
 
     .setting-label {
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
     }
 
     .setting-desc {
-      font-size: 12px;
+      font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       margin-top: 2px;
     }
@@ -685,8 +672,9 @@
       color: var(--text);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      padding: 8px 11px;
+      padding: 7px 10px;
       font-size: 13px;
+      font-weight: 400;
       font-family: inherit;
       outline: none;
     }
@@ -695,11 +683,10 @@
     }
     .mono { font-family: var(--mono); }
 
-    /* Spotify-style toggle switch */
     .toggle-switch {
       position: relative;
-      width: 42px;
-      height: 24px;
+      width: 40px;
+      height: 22px;
       display: inline-block;
       cursor: pointer;
     }
@@ -714,11 +701,11 @@
     .toggle-slider::before {
       content: "";
       position: absolute;
-      width: 18px;
-      height: 18px;
+      width: 16px;
+      height: 16px;
       left: 3px;
       top: 3px;
-      background: #fff;
+      background: #FFFFFF;
       border-radius: 50%;
       transition: transform 150ms ease;
     }
@@ -730,44 +717,27 @@
     }
 
     /* ============================================================
-       ZONE 3: PINNED BOTTOM "NOW TRANSFERRING" DOCK (76px)
+       ZONE 3: PINNED BOTTOM DOCK (60px)
     ============================================================ */
     .bottom-dock {
-      height: 76px;
+      height: 60px;
       background: var(--surface);
       border-radius: var(--radius);
       border: 1px solid var(--border);
       padding: 0 18px;
       display: grid;
-      grid-template-columns: 1.1fr 1.6fr 1fr;
+      grid-template-columns: 1.1fr 1.6fr auto;
       align-items: center;
       gap: 16px;
     }
 
     .dock-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
       min-width: 0;
     }
 
-    .dock-art {
-      width: 44px;
-      height: 44px;
-      border-radius: 8px;
-      background: var(--elevated);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      color: var(--accent);
-      flex-shrink: 0;
-    }
-
-    .dock-meta { min-width: 0; }
-
     .dock-title {
-      font-size: 13.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -775,6 +745,7 @@
 
     .dock-sub {
       font-size: 11.5px;
+      font-weight: 400;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -789,20 +760,9 @@
       min-width: 0;
     }
 
-    .dock-stats {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--muted);
-      gap: 10px;
-    }
-    .dock-stats strong { color: var(--text); }
-
     .progress-bar {
       width: 100%;
-      height: 5px;
+      height: 4px;
       border-radius: 999px;
       background: #2A2A2A;
       overflow: hidden;
@@ -816,6 +776,16 @@
       transition: width 180ms linear;
     }
 
+    .dock-compact-stats {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
     .dock-right {
       display: flex;
       align-items: center;
@@ -824,7 +794,7 @@
     }
 
     /* ============================================================
-       MODALS & INCOMING SHEET
+       MODALS & INCOMING SHEET (ROOT Z-INDEX 300)
     ============================================================ */
     .modal-backdrop {
       position: fixed;
@@ -833,30 +803,28 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 100;
+      z-index: 300;
       padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
 
     .modal-card {
       width: 100%;
-      max-width: 460px;
+      max-width: 440px;
       background: var(--elevated);
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 20px 22px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
 
-    .modal-card.wide { max-width: 620px; max-height: 80vh; }
-
     .empty-msg {
-      padding: 24px 16px;
+      padding: 22px 16px;
       text-align: center;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12.5px;
       background: var(--elevated);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -864,20 +832,20 @@
 
     .toast {
       position: fixed;
-      bottom: 92px;
+      bottom: 74px;
       left: 50%;
       transform: translateX(-50%);
-      background: #242424;
+      background: #222222;
       color: var(--text);
       border: 1px solid var(--border-strong);
-      padding: 9px 18px;
+      padding: 8px 16px;
       border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 500;
       opacity: 0;
       pointer-events: none;
       transition: opacity 180ms ease;
-      z-index: 200;
+      z-index: 350;
     }
     .toast.show { opacity: 1; }
 
@@ -895,7 +863,7 @@
         <div class="brand-row">
           <div class="brand-left">
             <div class="brand-mark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
             </div>
             <div>
               <div class="brand-title">WireDrop</div>
@@ -908,14 +876,14 @@
         <nav class="nav-list">
           <button class="nav-btn active" data-tab="drop" onclick="switchTab('drop')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
               <span>Drop</span>
             </span>
           </button>
 
           <button class="nav-btn" data-tab="queue" onclick="switchTab('queue')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h12"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h12"/></svg>
               <span>Queue</span>
             </span>
             <span id="queueBadge" class="nav-badge hidden">0</span>
@@ -923,26 +891,26 @@
 
           <button class="nav-btn" data-tab="browser" onclick="switchTab('browser')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
               <span>Browser Link</span>
             </span>
           </button>
 
           <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
             <span class="nav-btn-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span>Settings</span>
             </span>
           </button>
         </nav>
 
         <div class="sidebar-footer">
-          <button id="sidebarNetPill" class="net-pill" onclick="handleNetPillClick()" title="Click to check or configure Ethernet">
+          <button id="sidebarNetPill" class="net-pill" onclick="handleNetPillClick()" title="Click to fix firewall or open settings">
             <span id="sidebarPillDot" class="status-dot"></span>
             <span id="sidebarPillText">Detecting...</span>
           </button>
           <button class="icon-btn danger" onclick="shutdownApp()" title="Quit WireDrop">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
           </button>
         </div>
       </aside>
@@ -950,16 +918,16 @@
       <!-- ZONE 2: MAIN CONTENT STAGE -->
       <main id="mainStage" class="main-stage">
         <div id="dropOverlay" class="drop-overlay">
-          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#1DB954" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <div id="dropOverlayText" style="font-size:17px; font-weight:700;">Drop folders or files to send</div>
-          <div style="font-size:13px; color:var(--muted);">Streams directly over your Ethernet link</div>
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#1DB954" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div style="font-size:15px; font-weight:600;">Drop folders or files to send</div>
+          <div style="font-size:12px; color:var(--muted);">Streams directly over your Ethernet link</div>
         </div>
 
-        <!-- TAB 1: DROP (AIRDROP RADAR) -->
+        <!-- TAB 1: DROP -->
         <div id="tab-drop" class="stage-scroll">
           <div class="drop-stage">
             <div class="drop-top-meta">
-              <h1 class="stage-title" style="font-size:20px;">Drop to Nearby PC</h1>
+              <h1 class="stage-title">Drop to Nearby PC</h1>
               <div id="dropHintSub" class="stage-sub">Select a peer or drag folders anywhere onto this window</div>
             </div>
 
@@ -969,24 +937,21 @@
               <div class="radar-ring r3"></div>
               <div class="radar-pulse"></div>
 
-              <div style="display:flex; flex-direction:column; align-items:center; gap:20px; width:100%; z-index:2;">
-                <div id="radarPeers" class="peers-orbit">
-                  <div class="center-node" title="Your PC">
+              <div id="radarPeers" class="peers-orbit">
+                <div class="center-node">
+                  <div class="center-circle">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                    <span id="centerHostLabel" class="center-node-label">Searching...</span>
                   </div>
+                  <span id="centerHostLabel" class="center-node-label">Searching...</span>
                 </div>
               </div>
             </div>
 
             <div class="drop-actions">
-              <div class="drop-btn-row">
-                <button id="chooseFoldersBtn" class="pill-btn primary" onclick="pickFoldersNative()">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  Choose Folders
-                </button>
-                <button class="pill-btn" onclick="openMultiPickerModal()">Browse Drives</button>
-              </div>
+              <button id="chooseFoldersBtn" class="pill-btn primary" onclick="pickFoldersNative()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Choose Folders
+              </button>
               <button class="pill-btn ghost sm" onclick="openConnectIpModal()">+ Connect by IP</button>
             </div>
           </div>
@@ -999,10 +964,7 @@
               <h1 class="stage-title">Transfer Queue</h1>
               <div class="stage-sub">Folders stream sequentially on one persistent connection</div>
             </div>
-            <div style="display:flex; gap:8px;">
-              <button class="pill-btn primary sm" onclick="pickFoldersNative()">+ Add Folder</button>
-              <button class="pill-btn sm" onclick="openMultiPickerModal()">Browse</button>
-            </div>
+            <button class="pill-btn primary sm" onclick="pickFoldersNative()">+ Add Folders</button>
           </div>
 
           <div id="queueActiveSection" class="hidden">
@@ -1033,7 +995,7 @@
 
           <div class="link-hero">
             <div style="min-width:0;">
-              <div style="font-size:12px; color:var(--muted); margin-bottom:4px;">Open this address in any browser on the second PC</div>
+              <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px;">Open this address in any browser on the second PC</div>
               <div id="browserLinkUrl" class="link-url">Detecting link...</div>
             </div>
             <button id="copyLinkBtn" class="pill-btn primary sm" onclick="copyBrowserLink()">Copy Link</button>
@@ -1045,7 +1007,7 @@
           </div>
 
           <div class="stage-sub" style="margin-top:16px; padding:12px 14px; background:var(--elevated); border-radius:10px; border:1px solid var(--border);">
-            The second PC can also drag and drop folders directly into that browser page â€” uploaded files save straight into your Receive Destination Folder.
+            The second PC can also drag and drop folders directly into that browser page &mdash; uploaded files save straight into your Receive Destination Folder.
           </div>
         </div>
 
@@ -1065,7 +1027,7 @@
                 <div class="setting-desc">Where incoming folders and browser uploads are saved</div>
               </div>
               <div class="setting-control">
-                <input id="settingsRecvDir" type="text" class="mono" style="width:260px;" />
+                <input id="settingsRecvDir" type="text" class="mono" style="width:240px;" />
                 <button class="pill-btn sm" onclick="pickReceiveFolderNative()">Change</button>
                 <button class="pill-btn sm" onclick="saveReceiveDir()">Save</button>
                 <button class="pill-btn sm" onclick="openReceiveFolder()">Open</button>
@@ -1104,7 +1066,7 @@
                 <div class="setting-desc">Direct Ethernet is always prioritized automatically; override here if needed</div>
               </div>
               <div class="setting-control">
-                <select id="settingsIfaceSelect" style="min-width:250px;" onchange="selectInterfaceOverride()">
+                <select id="settingsIfaceSelect" style="min-width:240px;" onchange="selectInterfaceOverride()">
                   <option value="">Auto (Direct Ethernet First)</option>
                 </select>
                 <button class="pill-btn sm" onclick="refreshInterfaces(true)">Refresh</button>
@@ -1117,7 +1079,17 @@
                 <div id="settingsFwDesc" class="setting-desc">Checking readiness...</div>
               </div>
               <div class="setting-control">
-                <button id="settingsFixFwBtn" class="pill-btn amber sm" onclick="runAutoFix()">Fix Firewall</button>
+                <button id="settingsFixFwBtn" class="pill-btn sm" onclick="runAutoFix()">Fix Firewall</button>
+              </div>
+            </div>
+
+            <div id="settingsLidRow" class="setting-row hidden">
+              <div>
+                <div class="setting-label">Laptop Lid Close Action</div>
+                <div class="setting-desc">Closing laptop lid will still sleep Windows unless Lid Close Action is set to Do nothing</div>
+              </div>
+              <div class="setting-control">
+                <button id="settingsLidBtn" class="pill-btn sm" onclick="setLidDoNothing()">Set Do Nothing</button>
               </div>
             </div>
           </div>
@@ -1125,36 +1097,25 @@
       </main>
     </div>
 
-    <!-- ZONE 3: PINNED BOTTOM "NOW TRANSFERRING" DOCK -->
+    <!-- ZONE 3: PINNED BOTTOM DOCK (60px) -->
     <footer class="bottom-dock">
       <div class="dock-left">
-        <div class="dock-art">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        </div>
-        <div class="dock-meta">
-          <div id="dockTitle" class="dock-title">Ready to drop</div>
-          <div id="dockSub" class="dock-sub">Direct Ethernet standby</div>
-        </div>
+        <div id="dockTitle" class="dock-title">Ready</div>
+        <div id="dockSub" class="dock-sub">...</div>
       </div>
 
-      <div class="dock-center">
-        <div class="dock-stats tabular">
-          <span id="dockData">0.00 / 0.00 GB</span>
-          <span id="dockSpeed"><strong>0.0 MB/s</strong></span>
-          <span id="dockFiles">0 / 0 files</span>
-          <span id="dockEta">ETA --</span>
-        </div>
+      <div id="dockCenter" class="dock-center hidden">
         <div class="progress-bar">
           <div id="dockProgressFill" class="progress-fill"></div>
         </div>
+        <div id="dockCompactStats" class="dock-compact-stats tabular"></div>
       </div>
 
       <div class="dock-right">
-        <button id="dockCancelBtn" class="pill-btn sm hidden" onclick="cancelActiveTransfer()">Cancel</button>
-        <button class="icon-btn" onclick="openReceiveFolder()" title="Open Receive Folder">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <button id="dockCancelBtn" class="pill-btn ghost sm hidden" onclick="cancelActiveTransfer()">Cancel</button>
+        <button id="dockOpenFolderBtn" class="icon-btn" onclick="openReceiveFolder()" title="Open Receive Folder">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         </button>
-        <span id="dockStatusTag" class="conn-tag wired tabular">Standby</span>
       </div>
     </footer>
   </div>
@@ -1168,14 +1129,14 @@
         <div class="stage-header">
           <div style="display:flex; align-items:center; gap:12px;">
             <div class="brand-mark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
             </div>
             <div>
-              <h1 class="stage-title" style="font-size:20px;">WireDrop</h1>
+              <h1 class="stage-title">WireDrop</h1>
               <div id="remoteSubtitle" class="stage-sub">Connected to host</div>
             </div>
           </div>
-          <span class="conn-tag wired">Browser Transfer</span>
+          <span class="inline-status"><span class="status-dot green"></span>Browser Transfer</span>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
@@ -1186,7 +1147,7 @@
             </div>
             <div id="remoteBrowseBox" class="hidden" style="margin-top:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span id="remoteBrowseTitle" style="font-size:13px; font-weight:600;"></span>
+                <span id="remoteBrowseTitle" style="font-size:13px; font-weight:500;"></span>
                 <button class="pill-btn sm" onclick="closeRemoteBrowser()">Close</button>
               </div>
               <div id="remoteBrowseList" class="row-list"></div>
@@ -1196,8 +1157,8 @@
           <section>
             <div class="section-label">Upload to Host</div>
             <div id="remoteDropzone" class="dropzone-box">
-              <div style="font-size:15px; font-weight:700; margin-bottom:6px;">Drag &amp; Drop Folders Here</div>
-              <div style="font-size:12.5px; color:var(--muted); margin-bottom:16px;">Preserves full subfolder tree and special filenames</div>
+              <div style="font-size:14px; font-weight:600; margin-bottom:6px;">Drag &amp; Drop Folders Here</div>
+              <div style="font-size:12px; color:var(--muted); margin-bottom:16px;">Preserves full subfolder tree and special filenames</div>
               <div style="display:flex; justify-content:center; gap:8px;">
                 <button class="pill-btn primary sm" type="button" onclick="document.getElementById('remoteFolderInput').click()">Choose Folder</button>
                 <button class="pill-btn sm" type="button" onclick="document.getElementById('remoteFileInput').click()">Choose Files</button>
@@ -1207,7 +1168,7 @@
             </div>
 
             <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
-              <span style="font-size:12px; color:var(--muted);">Destination: <strong id="remoteRecvName" style="color:var(--text);">WireDrop</strong></span>
+              <span style="font-size:12px; color:var(--muted);">Destination: <span id="remoteRecvName" style="color:var(--text); font-weight:500;">WireDrop</span></span>
               <select id="remoteConflictSelect">
                 <option value="skip_identical">Skip identical size</option>
                 <option value="overwrite">Overwrite existing</option>
@@ -1216,16 +1177,11 @@
 
             <div id="remoteUploadBox" class="hidden" style="margin-top:14px; padding:14px; background:var(--elevated); border-radius:10px; border:1px solid var(--border);">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong id="ruTitle" style="font-size:13.5px;">Uploading...</strong>
-                <span id="ruPct" class="conn-tag wired tabular">0%</span>
+                <span id="ruTitle" style="font-size:13px; font-weight:500;">Uploading...</span>
+                <span id="ruPct" class="tabular" style="font-size:12px; color:var(--accent); font-weight:500;">0%</span>
               </div>
               <div class="progress-bar" style="margin-bottom:8px;"><div id="ruFill" class="progress-fill"></div></div>
-              <div class="dock-stats tabular">
-                <span id="ruBytes">0 / 0 MB</span>
-                <span id="ruSpeed"><strong>0.0 MB/s</strong></span>
-                <span id="ruFiles">0 / 0 files</span>
-                <span id="ruEta">--</span>
-              </div>
+              <div id="ruStatsLine" class="dock-compact-stats tabular"></div>
               <div id="ruCurrent" class="track-sub mono" style="margin-top:6px;"></div>
             </div>
           </section>
@@ -1235,13 +1191,12 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- MODALS                                                    -->
+  <!-- MODALS (ROOT Z-INDEX 300 ABOVE EVERY TAB)                 -->
   <!-- ========================================================= -->
-  <!-- Connect by IP Modal -->
   <div id="connectIpModal" class="modal-backdrop">
     <div class="modal-card">
-      <div style="font-size:16px; font-weight:700;">Connect by IP Address</div>
-      <div style="font-size:13px; color:var(--muted);">Enter the direct Ethernet or LAN IP of the receiving PC running WireDrop.</div>
+      <div style="font-size:15px; font-weight:600;">Connect by IP Address</div>
+      <div style="font-size:12.5px; color:var(--muted);">Enter the direct Ethernet or LAN IP of the receiving PC running WireDrop.</div>
       <input id="manualIpField" type="text" class="mono" placeholder="169.254.12.34" onkeydown="if(event.key==='Enter') submitManualIp()" />
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button class="pill-btn sm" onclick="closeConnectIpModal()">Cancel</button>
@@ -1250,45 +1205,21 @@
     </div>
   </div>
 
-  <!-- Incoming Transfer Sheet -->
   <div id="incomingModal" class="modal-backdrop">
     <div class="modal-card">
       <div style="display:flex; align-items:center; gap:12px;">
-        <div class="dock-art" style="border-radius:50%;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+        <div class="center-circle" style="width:42px; height:42px; flex-shrink:0; color:var(--accent);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
         </div>
         <div>
-          <div style="font-size:16px; font-weight:700;">Incoming Drop</div>
-          <div id="incomingSub" style="font-size:13px; color:var(--muted);">...</div>
+          <div style="font-size:15px; font-weight:600;">Incoming Drop</div>
+          <div id="incomingSub" style="font-size:12.5px; color:var(--muted);">...</div>
         </div>
       </div>
-      <div id="incomingDetails" class="tabular" style="padding:12px 14px; background:var(--surface); border-radius:10px; border:1px solid var(--border); font-size:13.5px;"></div>
+      <div id="incomingDetails" class="tabular" style="padding:11px 13px; background:var(--surface); border-radius:10px; border:1px solid var(--border); font-size:13px; font-weight:500;"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button class="pill-btn sm" onclick="respondCurrentIncoming(false)">Decline</button>
         <button class="pill-btn primary sm" onclick="respondCurrentIncoming(true)">Accept</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- In-App Multi-Folder Picker Modal -->
-  <div id="fsModal" class="modal-backdrop">
-    <div class="modal-card wide">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:16px; font-weight:700;">Select Folders to Send</span>
-        <button class="pill-btn sm" onclick="closeMultiPickerModal()">Close</button>
-      </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button class="pill-btn sm" onclick="browseFs('')">Drives</button>
-        <button id="fsUpBtn" class="pill-btn sm" onclick="browseFsParent()">Up</button>
-        <input id="fsPathBox" type="text" class="mono" style="flex:1;" readonly />
-      </div>
-      <div id="fsEntries" class="row-list" style="overflow-y:auto; max-height:300px;"></div>
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span id="fsSelectedCount" style="font-size:12px; color:var(--muted);">0 selected</span>
-        <div style="display:flex; gap:8px;">
-          <button class="pill-btn sm" onclick="closeMultiPickerModal()">Cancel</button>
-          <button class="pill-btn primary sm" onclick="confirmMultiPicker()">Send Selected</button>
-        </div>
       </div>
     </div>
   </div>
@@ -1309,10 +1240,7 @@
     let lastSharesSig = '';
     let lastIfacesSig = '';
     let activeIncomingId = null;
-
-    let fsCurrentPath = '';
-    let fsParentPath = null;
-    let fsSelectedPaths = new Set();
+    let chimedIncomingIds = new Set();
 
     function escapeHtml(s) {
       if (s === null || s === undefined) return '';
@@ -1332,14 +1260,19 @@
       return (b / 1073741824).toFixed(2) + ' GB';
     }
 
-    function fmtEta(secs) {
-      if (secs === null || secs === undefined) return 'ETA --';
+    function fmtEtaShort(secs) {
+      if (secs === null || secs === undefined) return '';
       const s = Math.max(0, Math.round(secs));
       const h = Math.floor(s / 3600);
       const m = Math.floor((s % 3600) / 60);
       const r = s % 60;
-      if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
-      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      if (h > 0) return `${h}h ${m}m left`;
+      if (m > 0) return `${m}m ${r}s left`;
+      return `${r}s left`;
+    }
+
+    function stripIpSuffix(label) {
+      return String(label || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(label || '');
     }
 
     function showToast(msg) {
@@ -1348,6 +1281,28 @@
       el.classList.add('show');
       clearTimeout(el._t);
       el._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function playIncomingChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [[587.33, 0, 0.14], [880.0, 0.11, 0.22]].forEach(([freq, offset, dur]) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          gain.gain.setValueAtTime(0.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + dur + 0.02);
+        });
+      } catch {}
     }
 
     async function apiJson(url, opts = {}) {
@@ -1395,6 +1350,7 @@
       const snap = await apiJson('/api/state');
       applyTelemetry(snap);
       startSse();
+      setInterval(pollIncomingFallback, 1500);
     }
 
     function startSse() {
@@ -1405,36 +1361,49 @@
       };
     }
 
+    async function pollIncomingFallback() {
+      try {
+        const pending = await apiJson('/api/incoming');
+        renderIncomingSheet(pending || []);
+      } catch {}
+    }
+
     function applyTelemetry(snap) {
       latestState = snap;
       const net = snap.network;
 
-      // Sidebar network indicator
       document.getElementById('sidebarDot').className = `status-dot ${net.status_level}`;
       document.getElementById('sidebarPillDot').className = `status-dot ${net.status_level}`;
       document.getElementById('sidebarPillText').textContent = net.status_label;
 
-      // Queue badge
       const qCount = (snap.active_transfers?.length || 0) + (snap.queue?.length || 0);
       const qBadge = document.getElementById('queueBadge');
       qBadge.textContent = qCount;
       qBadge.classList.toggle('hidden', qCount === 0);
 
-      // Browser Link URL
       document.getElementById('browserLinkUrl').textContent = net.mode_a_url || 'Waiting for network interface...';
 
-      // Settings fields
       document.getElementById('settingsAutoAccept').checked = !!snap.auto_accept;
       const recvInput = document.getElementById('settingsRecvDir');
       if (!recvDirDirty && document.activeElement !== recvInput) {
         recvInput.value = snap.receive_dir || '';
       }
-      document.getElementById('settingsFwDesc').textContent = net.ready
-        ? `Ready (${net.selected_interface || 'Ethernet'} â€¢ Private â€¢ Firewall Open)`
-        : net.wifi_only
-          ? 'Only Wi-Fi is active. Plug in an Ethernet cable for full wired speed.'
-          : 'Firewall rules or Public network profile may block incoming drops.';
-      document.getElementById('settingsFixFwBtn').classList.toggle('hidden', !!net.ready && !net.wifi_only);
+
+      if (net.discovery_error) {
+        document.getElementById('settingsFwDesc').textContent = net.discovery_error;
+      } else if (snap.auto_fix_last_error && !net.ready) {
+        document.getElementById('settingsFwDesc').textContent = snap.auto_fix_last_error;
+      } else {
+        document.getElementById('settingsFwDesc').textContent = net.ready
+          ? `Ready (${net.selected_interface || 'Ethernet'} \u2022 Private \u2022 Firewall Open)`
+          : net.wifi_only
+            ? 'Only Wi-Fi is active. Plug in an Ethernet cable for full wired speed.'
+            : 'Firewall rules may block incoming drops.';
+      }
+      document.getElementById('sidebarNetPill').title =
+        snap.auto_fix_last_error || 'Click to fix firewall or open settings';
+      document.getElementById('settingsFixFwBtn').classList.toggle('hidden', !!net.ready && !net.wifi_only && !net.discovery_error);
+      document.getElementById('settingsLidRow').classList.toggle('hidden', !snap.lid_close_sleeps);
 
       renderInterfacesDropdown(net);
       renderRadarPeers(snap.peers || []);
@@ -1454,7 +1423,7 @@
       let opts = '<option value="">Auto (Direct Ethernet First)</option>';
       for (const iface of ifaces) {
         const selected = net.preferred_ip === iface.ip ? 'selected' : '';
-        opts += `<option value="${escapeHtml(iface.ip)}" ${selected}>${escapeHtml(iface.interface_type)} â€” ${escapeHtml(iface.ip)} (${escapeHtml(iface.name)})</option>`;
+        opts += `<option value="${escapeHtml(iface.ip)}" ${selected}>${escapeHtml(iface.interface_type)} &mdash; ${escapeHtml(iface.ip)} (${escapeHtml(iface.name)})</option>`;
       }
       sel.innerHTML = opts;
     }
@@ -1463,8 +1432,7 @@
       const sig = JSON.stringify(peers.map(p => [p.instance_id, p.hostname, p.ip, p.is_apipa, p.manual]));
       const container = document.getElementById('radarPeers');
       if (sig === lastPeersSig) {
-        // Update selection highlight without rebuilding DOM
-        container.querySelectorAll('.peer-avatar').forEach(card => {
+        container.querySelectorAll('.peer-node').forEach(card => {
           card.classList.toggle('selected', card.dataset.peerId === selectedPeerId);
         });
         return;
@@ -1474,8 +1442,10 @@
       if (!peers.length) {
         selectedPeerId = null;
         container.innerHTML = `
-          <div class="center-node" title="Your PC">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <div class="center-node">
+            <div class="center-circle">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
             <span class="center-node-label">${escapeHtml(appInfo.hostname)}</span>
           </div>
         `;
@@ -1490,25 +1460,24 @@
 
       container.innerHTML = peers.map(p => {
         const sel = p.instance_id === selectedPeerId ? 'selected' : '';
-        const tagClass = p.is_apipa ? 'wired' : 'wifi';
-        const tagText = p.is_apipa ? 'Wired' : 'Wi-Fi';
+        const linkLabel = p.is_apipa ? 'Wired' : 'Wi-Fi';
         return `
-          <div class="peer-avatar ${sel}" data-peer-id="${escapeHtml(p.instance_id)}"
-               onclick="selectPeer('${escapeHtml(p.instance_id)}')"
-               ondblclick="selectPeer('${escapeHtml(p.instance_id)}'); pickFoldersNative();">
+          <button type="button" class="peer-node ${sel}" data-peer-id="${escapeHtml(p.instance_id)}"
+                  onclick="selectPeer('${escapeHtml(p.instance_id)}')"
+                  ondblclick="selectPeer('${escapeHtml(p.instance_id)}'); pickFoldersNative();">
             <div class="peer-circle">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             </div>
             <div class="peer-hostname">${escapeHtml(p.hostname)}</div>
-            <span class="conn-tag ${tagClass}">${tagText}</span>
-          </div>
+            <div class="peer-link-type">${linkLabel}</div>
+          </button>
         `;
       }).join('');
     }
 
     function selectPeer(id) {
       selectedPeerId = id;
-      document.querySelectorAll('.peer-avatar').forEach(card => {
+      document.querySelectorAll('.peer-node').forEach(card => {
         card.classList.toggle('selected', card.dataset.peerId === id);
       });
     }
@@ -1519,22 +1488,31 @@
       const activeList = document.getElementById('queueActiveList');
       activeSec.classList.toggle('hidden', !active.length);
       if (active.length) {
-        activeList.innerHTML = active.map(t => `
+        activeList.innerHTML = active.map(t => {
+          const isReconnecting = t.phase === 'reconnecting';
+          const dotCls = isReconnecting ? 'amber' : 'green';
+          const subLine = isReconnecting
+            ? (t.error || 'Reconnecting... (retrying)')
+            : (t.current_file || t.phase);
+          const statText = isReconnecting
+            ? `Reconnecting \u00B7 ${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}`
+            : `${(t.speed_mbps || 0).toFixed(1)} MB/s \u00B7 ${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}`;
+          return `
           <div class="track-row">
             <div class="track-left">
-              <div class="track-index" style="color:var(--accent);">&#9654;</div>
+              <div class="track-index"><span class="status-dot ${dotCls}" style="display:inline-block;"></span></div>
               <div class="track-info">
                 <div class="track-title">${escapeHtml(t.folder_name)}</div>
-                <div class="track-sub">${escapeHtml(t.peer_label)} â€¢ ${escapeHtml(t.current_file || t.phase)}</div>
+                <div class="track-sub">${escapeHtml(stripIpSuffix(t.peer_label))} &middot; ${escapeHtml(subLine)}</div>
               </div>
             </div>
             <div class="track-right tabular">
-              <span class="conn-tag wired">${(t.speed_mbps || 0).toFixed(1)} MB/s</span>
-              <span style="font-size:12px; color:var(--muted);">${fmtBytes(t.bytes_transferred)}${t.total_bytes ? ' / ' + fmtBytes(t.total_bytes) : ''}</span>
-              <button class="pill-btn sm" onclick="cancelActiveTransfer('${escapeHtml(t.transfer_id)}')">Cancel</button>
+              <span class="inline-status">${escapeHtml(statText)}</span>
+              <button class="pill-btn ghost sm" onclick="cancelActiveTransfer('${escapeHtml(t.transfer_id)}')">Cancel</button>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
 
       const queue = snap.queue || [];
@@ -1551,7 +1529,7 @@
                 <div class="track-index tabular">${idx + 1}</div>
                 <div class="track-info">
                   <div class="track-title">${escapeHtml(item.folder_name)}</div>
-                  <div class="track-sub">${escapeHtml(item.peer_label)} â€¢ ${item.total_files.toLocaleString()} files â€¢ ${fmtBytes(item.total_bytes)}</div>
+                  <div class="track-sub">${escapeHtml(stripIpSuffix(item.peer_label))} &middot; ${item.total_files.toLocaleString()} files &middot; ${fmtBytes(item.total_bytes)}</div>
                 </div>
               </div>
               <div class="track-right">
@@ -1574,19 +1552,24 @@
         if (recent.length) {
           recList.innerHTML = recent.slice(0, 12).map(t => {
             const ok = t.phase === 'completed';
-            const badgeCls = ok ? 'wired' : 'wifi';
-            const statusText = ok ? `${(t.speed_mbps || 0).toFixed(1)} MB/s` : (t.error || t.phase);
+            const dotCls = ok ? 'green' : (t.phase === 'waiting_accept' ? 'amber' : 'red');
+            const statusText = ok
+              ? `${(t.speed_mbps || 0).toFixed(1)} MB/s`
+              : (t.error || t.phase);
             return `
               <div class="track-row">
                 <div class="track-left">
-                  <div class="track-index">${ok ? '&#10003;' : '!'}</div>
+                  <div class="track-index"><span class="status-dot ${dotCls}" style="display:inline-block;"></span></div>
                   <div class="track-info">
                     <div class="track-title">${escapeHtml(t.folder_name)}</div>
-                    <div class="track-sub">${escapeHtml(t.peer_label)} â€¢ ${fmtBytes(t.bytes_transferred)} â€¢ ${(t.files_completed || 0).toLocaleString()} files${t.files_skipped ? ` (${t.files_skipped.toLocaleString()} skipped)` : ''}</div>
+                    <div class="track-sub">${escapeHtml(stripIpSuffix(t.peer_label))} &middot; ${fmtBytes(t.bytes_transferred)} &middot; ${(t.files_completed || 0).toLocaleString()} files${t.files_skipped ? ` (${t.files_skipped.toLocaleString()} skipped)` : ''}</div>
                   </div>
                 </div>
                 <div class="track-right">
-                  <span class="conn-tag ${badgeCls} tabular">${escapeHtml(statusText)}</span>
+                  <span class="inline-status tabular" title="${escapeHtml(statusText)}">
+                    <span class="status-dot ${dotCls}"></span>
+                    <span>${escapeHtml(statusText)}</span>
+                  </span>
                   <button class="pill-btn sm" onclick="openReceiveFolder('${escapeHtml(t.folder_name)}')">Open Folder</button>
                 </div>
               </div>
@@ -1607,13 +1590,13 @@
         return;
       }
       el.innerHTML = shares.map(s => {
-        const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files â€¢ ${fmtBytes(s.total_bytes)}`;
+        const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files \u2022 ${fmtBytes(s.total_bytes)}`;
         return `
           <div class="track-row">
             <div class="track-left">
               <div class="track-info">
                 <div class="track-title">${escapeHtml(s.name)}</div>
-                <div class="track-sub mono">${escapeHtml(s.path)} â€¢ ${escapeHtml(meta)}</div>
+                <div class="track-sub mono">${escapeHtml(s.path)} &middot; ${escapeHtml(meta)}</div>
               </div>
             </div>
             <div class="track-right">
@@ -1626,50 +1609,50 @@
 
     function renderBottomDock(snap) {
       const active = (snap.active_transfers || [])[0];
-      const net = snap.network;
-      const tag = document.getElementById('dockStatusTag');
+      const dockCenter = document.getElementById('dockCenter');
       const cancelBtn = document.getElementById('dockCancelBtn');
+      const openBtn = document.getElementById('dockOpenFolderBtn');
 
       if (!active) {
-        document.getElementById('dockTitle').textContent = 'Ready to drop';
-        document.getElementById('dockSub').textContent = net.is_apipa
-          ? 'Direct Ethernet standby'
-          : (net.wifi_only ? 'Wi-Fi fallback standby' : 'Wired standby');
-        document.getElementById('dockData').textContent = '0.00 / 0.00 GB';
-        document.getElementById('dockSpeed').innerHTML = '<strong>0.0 MB/s</strong>';
-        document.getElementById('dockFiles').textContent = '0 / 0 files';
-        document.getElementById('dockEta').textContent = 'ETA --';
-        document.getElementById('dockProgressFill').style.width = '0%';
+        document.getElementById('dockTitle').textContent = 'Ready';
+        document.getElementById('dockSub').textContent = snap.receive_dir || '';
+        dockCenter.classList.add('hidden');
         cancelBtn.classList.add('hidden');
-        tag.className = `conn-tag ${net.is_apipa ? 'wired' : 'wifi'}`;
-        tag.textContent = net.is_apipa ? 'Wired' : (net.wifi_only ? 'Wi-Fi' : 'Standby');
+        openBtn.classList.remove('hidden');
         return;
       }
+
+      dockCenter.classList.remove('hidden');
+      cancelBtn.classList.remove('hidden');
+      openBtn.classList.add('hidden');
 
       const total = active.total_bytes || 0;
       const done = active.bytes_transferred || 0;
       const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
+      const isReconnecting = active.phase === 'reconnecting';
 
-      document.getElementById('dockTitle').textContent = active.current_file
-        ? `${active.folder_name} â€” ${active.current_file}`
-        : active.folder_name;
-      document.getElementById('dockSub').textContent =
-        active.direction === 'send' || active.direction === 'mode_a_download'
-          ? `To ${active.peer_label}`
-          : `From ${active.peer_label}`;
-      document.getElementById('dockData').textContent =
-        total > 0 ? `${fmtBytes(done)} / ${fmtBytes(total)}` : fmtBytes(done);
-      document.getElementById('dockSpeed').innerHTML = `<strong>${(active.speed_mbps || 0).toFixed(1)} MB/s</strong>`;
-      document.getElementById('dockFiles').textContent =
-        active.total_files > 0
-          ? `${(active.files_completed || 0).toLocaleString()} / ${active.total_files.toLocaleString()} files`
-          : `${(active.files_completed || 0).toLocaleString()} files`;
-      document.getElementById('dockEta').textContent = fmtEta(active.eta_seconds);
-      document.getElementById('dockProgressFill').style.width = pct.toFixed(1) + '%';
+      const peerName = stripIpSuffix(active.peer_label);
+      document.getElementById('dockTitle').textContent = active.folder_name;
+      document.getElementById('dockSub').textContent = isReconnecting
+        ? (active.error || 'Reconnecting... (retrying)')
+        : (active.direction === 'send' || active.direction === 'mode_a_download'
+            ? `To ${peerName}`
+            : `From ${peerName}`);
 
-      cancelBtn.classList.remove('hidden');
-      tag.className = 'conn-tag wired';
-      tag.textContent = total > 0 ? `${pct.toFixed(0)}%` : 'Active';
+      const fillEl = document.getElementById('dockProgressFill');
+      fillEl.style.width = pct.toFixed(1) + '%';
+      fillEl.style.background = isReconnecting ? 'var(--amber)' : 'var(--accent)';
+
+      const sizePart = total > 0 ? `${fmtBytes(done)} / ${fmtBytes(total)}` : fmtBytes(done);
+      if (isReconnecting) {
+        document.getElementById('dockCompactStats').textContent = `${sizePart} \u00B7 Reconnecting... (retrying)`;
+      } else {
+        const speedPart = `${(active.speed_mbps || 0).toFixed(1)} MB/s`;
+        const etaPart = fmtEtaShort(active.eta_seconds);
+        const parts = [sizePart, speedPart];
+        if (etaPart) parts.push(etaPart);
+        document.getElementById('dockCompactStats').textContent = parts.join(' \u00B7 ');
+      }
     }
 
     function renderIncomingSheet(pending) {
@@ -1677,25 +1660,34 @@
       if (!pending.length) {
         activeIncomingId = null;
         modal.classList.remove('open');
+        if (document.title !== 'WireDrop') document.title = 'WireDrop';
         return;
       }
       const p = pending[0];
       activeIncomingId = p.transfer_id;
+      document.title = '[Incoming] WireDrop';
+      if (!chimedIncomingIds.has(p.transfer_id)) {
+        chimedIncomingIds.add(p.transfer_id);
+        playIncomingChime();
+      }
       document.getElementById('incomingSub').textContent =
-        `${p.sender_hostname} (${p.sender_ip}) wants to send you a folder`;
+        `${p.sender_hostname} wants to send you a folder`;
       document.getElementById('incomingDetails').textContent =
-        `"${p.folder_name}" â€¢ ${fmtBytes(p.total_bytes)} â€¢ ${p.total_files.toLocaleString()} files`;
+        `"${p.folder_name}" \u2022 ${fmtBytes(p.total_bytes)} \u2022 ${p.total_files.toLocaleString()} files`;
       modal.classList.add('open');
     }
 
     async function respondCurrentIncoming(accept) {
       if (!activeIncomingId) return;
+      const tid = activeIncomingId;
       try {
         await apiJson('/api/transfer/respond', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ transfer_id: activeIncomingId, accept })
+          body: JSON.stringify({ transfer_id: tid, accept })
         });
+        document.getElementById('incomingModal').classList.remove('open');
+        document.title = 'WireDrop';
       } catch (e) {
         showToast(e.message);
       }
@@ -1759,9 +1751,9 @@
         return;
       }
       try {
-        const res = await apiJson('/api/pick-folder?title=Select%20Folder%20to%20Send', { method: 'POST' });
-        if (res.cancelled || !res.path) return;
-        await queueFolders([res.path]);
+        const res = await apiJson('/api/pick-folders?title=Select%20Folders%20to%20Send', { method: 'POST' });
+        if (res.cancelled || !res.paths || !res.paths.length) return;
+        await queueFolders(res.paths);
       } catch (e) {
         showToast(e.message);
       }
@@ -1779,9 +1771,25 @@
             conflict_mode: conflictPref
           })
         });
-        showToast(`Queued ${res.queued} folder${res.queued === 1 ? '' : 's'}`);
+        const lidNote = latestState && latestState.lid_close_sleeps
+          ? ' (keep laptop lid open while transferring)'
+          : '';
+        showToast(`Queued ${res.queued} folder${res.queued === 1 ? '' : 's'}${lidNote}`);
       } catch (e) {
         showToast(e.message);
+      }
+    }
+
+    async function setLidDoNothing() {
+      const btn = document.getElementById('settingsLidBtn');
+      btn.disabled = true;
+      try {
+        await apiJson('/api/power/lid-do-nothing', { method: 'POST' });
+        showToast('AC Lid Close Action set to Do nothing');
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -1920,75 +1928,7 @@
       }
     }
 
-    // In-App Multi-Folder Picker
-    async function openMultiPickerModal() {
-      if (!selectedPeerId) {
-        showToast('Select or connect a peer first');
-        return;
-      }
-      fsSelectedPaths.clear();
-      updateFsCount();
-      document.getElementById('fsModal').classList.add('open');
-      await browseFs('');
-    }
-    function closeMultiPickerModal() {
-      document.getElementById('fsModal').classList.remove('open');
-    }
-    function updateFsCount() {
-      document.getElementById('fsSelectedCount').textContent = `${fsSelectedPaths.size} selected`;
-    }
-    async function browseFs(path) {
-      try {
-        const data = await apiJson(`/api/fs/list?path=${encodeURIComponent(path)}`);
-        fsCurrentPath = data.current_path || '';
-        fsParentPath = data.parent_path || null;
-        document.getElementById('fsPathBox').value = fsCurrentPath || 'Computer Drives';
-        document.getElementById('fsUpBtn').disabled = !fsCurrentPath;
-        const list = document.getElementById('fsEntries');
-        if (!data.entries.length) {
-          list.innerHTML = '<div class="empty-msg">No subfolders here.</div>';
-          return;
-        }
-        list.innerHTML = data.entries.map(e => {
-          const checked = fsSelectedPaths.has(e.path) ? 'checked' : '';
-          const pathArg = JSON.stringify(e.path).replace(/"/g, '&quot;');
-          return `
-            <div class="track-row" style="cursor:pointer;" ondblclick="browseFs(${pathArg})">
-              <div class="track-left" onclick="browseFs(${pathArg})">
-                <div class="track-info"><div class="track-title">${escapeHtml(e.name)}</div></div>
-              </div>
-              <div class="track-right">
-                <input type="checkbox" ${checked} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;"
-                       onchange="toggleFsPath(${pathArg}, this.checked)" />
-              </div>
-            </div>
-          `;
-        }).join('');
-      } catch (e) {
-        showToast(e.message);
-      }
-    }
-    function browseFsParent() {
-      if (fsParentPath) browseFs(fsParentPath);
-      else browseFs('');
-    }
-    function toggleFsPath(path, checked) {
-      if (checked) fsSelectedPaths.add(path);
-      else fsSelectedPaths.delete(path);
-      updateFsCount();
-    }
-    async function confirmMultiPicker() {
-      const list = Array.from(fsSelectedPaths);
-      if (!list.length && fsCurrentPath) list.push(fsCurrentPath);
-      if (!list.length) {
-        showToast('Select at least one folder');
-        return;
-      }
-      closeMultiPickerModal();
-      await queueFolders(list);
-    }
-
-    // Desktop Stage Drag & Drop (Direct Explorer Drop onto Window / Peer Avatar)
+    // Desktop Stage Drag & Drop
     function setupDesktopDragDrop() {
       const stage = document.getElementById('mainStage');
       const overlay = document.getElementById('dropOverlay');
@@ -2003,8 +1943,8 @@
       });
       stage.addEventListener('dragover', (e) => {
         e.preventDefault();
-        const card = e.target.closest('.peer-avatar');
-        document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+        const card = e.target.closest('.peer-node');
+        document.querySelectorAll('.peer-node.drop-hover').forEach(el => el.classList.remove('drop-hover'));
         if (card) {
           card.classList.add('drop-hover');
           selectPeer(card.dataset.peerId);
@@ -2014,14 +1954,14 @@
         dragDepth = Math.max(0, dragDepth - 1);
         if (dragDepth === 0) {
           overlay.classList.remove('active');
-          document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+          document.querySelectorAll('.peer-node.drop-hover').forEach(el => el.classList.remove('drop-hover'));
         }
       });
       stage.addEventListener('drop', async (e) => {
         e.preventDefault();
         dragDepth = 0;
         overlay.classList.remove('active');
-        document.querySelectorAll('.peer-avatar.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+        document.querySelectorAll('.peer-node.drop-hover').forEach(el => el.classList.remove('drop-hover'));
         if (currentTab !== 'drop') return;
         if (!selectedPeerId) {
           showToast('Connect or select a peer first');
@@ -2070,7 +2010,7 @@
       try {
         await apiJson('/api/shutdown', { method: 'POST' });
         if (sseSource) sseSource.close();
-        document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#A7A7A7;font-size:14px;">WireDrop closed.</div>';
+        document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#8E8E93;font-size:13px;">WireDrop closed.</div>';
         setTimeout(() => window.close(), 250);
       } catch (e) {
         showToast(e.message);
@@ -2134,7 +2074,7 @@
           return;
         }
         el.innerHTML = shares.map(s => {
-          const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files â€¢ ${fmtBytes(s.total_bytes)}`;
+          const meta = s.scanning ? 'Scanning...' : `${s.total_files.toLocaleString()} files \u2022 ${fmtBytes(s.total_bytes)}`;
           return `
             <div class="track-row">
               <div class="track-left">
@@ -2289,14 +2229,13 @@
             const sec = Math.max(0.05, (performance.now() - t0) / 1000);
             const mbps = (approx / sec) / 1048576;
             const pct = totalBytes > 0 ? Math.min(100, (approx / totalBytes) * 100) : 100;
-            const eta = mbps > 0.01 ? ((totalBytes - approx) / (mbps * 1048576)) : null;
+            const eta = mbps > 0.01 ? fmtEtaShort((totalBytes - approx) / (mbps * 1048576)) : '';
 
             document.getElementById('ruFill').style.width = pct.toFixed(1) + '%';
             document.getElementById('ruPct').textContent = pct.toFixed(0) + '%';
-            document.getElementById('ruSpeed').innerHTML = `<strong>${mbps.toFixed(1)} MB/s</strong>`;
-            document.getElementById('ruBytes').textContent = `${fmtBytes(approx)} / ${fmtBytes(totalBytes)}`;
-            document.getElementById('ruFiles').textContent = `${doneFiles.toLocaleString()} / ${totalFiles.toLocaleString()} files`;
-            document.getElementById('ruEta').textContent = fmtEta(eta);
+            const parts = [`${fmtBytes(approx)} / ${fmtBytes(totalBytes)}`, `${mbps.toFixed(1)} MB/s`];
+            if (eta) parts.push(eta);
+            document.getElementById('ruStatsLine').textContent = parts.join(' \u00B7 ');
           });
 
           doneBytes += bBytes;
@@ -2304,7 +2243,7 @@
         }
         document.getElementById('ruFill').style.width = '100%';
         document.getElementById('ruPct').textContent = 'Done';
-        document.getElementById('ruFiles').textContent = `${totalFiles.toLocaleString()} / ${totalFiles.toLocaleString()} files`;
+        document.getElementById('ruStatsLine').textContent = `${fmtBytes(totalBytes)} \u00B7 ${totalFiles.toLocaleString()} files`;
         document.getElementById('ruCurrent').textContent = 'Saved to host';
         showToast(`Uploaded ${totalFiles.toLocaleString()} files`);
       } catch (e) {
@@ -2321,19 +2260,23 @@
 
 === C:\Dev\Rust File Transfer shi\src\lib.rs ===
 pub mod network;
+pub mod power;
 pub mod protocol;
 pub mod transfer;
 pub mod web;
 
 
 === C:\Dev\Rust File Transfer shi\src\main.rs ===
+use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::net::TcpListener;
-use wiredrop::network::{refresh_network_status, run_discovery_service};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use wiredrop::network::{maybe_run_startup_autofix, refresh_network_status, run_discovery_service};
+use wiredrop::power::check_lid_close_sleeps_on_ac;
 use wiredrop::protocol::{default_receive_dir, AppState, SharedFolder};
 use wiredrop::transfer::{
     run_mode_b_receiver, run_queue_worker, scan_folder_sync, to_windows_long_path,
@@ -2458,6 +2401,59 @@ fn launch_app_window(url: &str) {
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
+#[derive(Serialize, Deserialize)]
+struct InstanceLock {
+    pid: u32,
+    port: u16,
+}
+
+fn instance_lock_path() -> PathBuf {
+    std::env::temp_dir().join("wiredrop-instance.json")
+}
+
+async fn probe_existing_instance(port: u16) -> bool {
+    if port == 0 {
+        return false;
+    }
+    let fut = async {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.ok()?;
+        stream
+            .write_all(b"GET /api/info HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")
+            .await
+            .ok()?;
+        let mut buf = Vec::with_capacity(512);
+        stream.read_to_end(&mut buf).await.ok()?;
+        let txt = String::from_utf8_lossy(&buf);
+        Some(txt.contains("200 OK") && txt.contains("instance_id"))
+    };
+    tokio::time::timeout(Duration::from_millis(400), fut)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(false)
+}
+
+fn write_instance_lock(port: u16) {
+    let lock = InstanceLock {
+        pid: std::process::id(),
+        port,
+    };
+    if let Ok(json) = serde_json::to_string(&lock) {
+        let _ = std::fs::write(instance_lock_path(), json);
+    }
+}
+
+fn cleanup_instance_lock() {
+    let path = instance_lock_path();
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+        if let Ok(lock) = serde_json::from_str::<InstanceLock>(&raw) {
+            if lock.pid == std::process::id() {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let opts = match parse_cli_args() {
@@ -2467,6 +2463,20 @@ async fn main() {
             std::process::exit(2);
         }
     };
+
+    // Single-instance handoff: check %TEMP%\wiredrop-instance.json
+    if let Ok(raw) = std::fs::read_to_string(instance_lock_path()) {
+        if let Ok(lock) = serde_json::from_str::<InstanceLock>(&raw) {
+            if probe_existing_instance(lock.port).await {
+                let existing_url = format!("http://127.0.0.1:{}", lock.port);
+                println!("WireDrop is already running at {existing_url}");
+                if !opts.no_browser {
+                    launch_app_window(&existing_url);
+                }
+                return;
+            }
+        }
+    }
 
     let receive_dir = opts.receive_dir.unwrap_or_else(default_receive_dir);
     let state = AppState::new(receive_dir);
@@ -2499,6 +2509,21 @@ async fn main() {
 
     let net_status = refresh_network_status(&state, true).await;
 
+    let lid_state = Arc::clone(&state);
+    tokio::spawn(async move {
+        let sleeps = tokio::task::spawn_blocking(check_lid_close_sleeps_on_ac)
+            .await
+            .unwrap_or(false);
+        lid_state.lid_close_sleeps.store(sleeps, Ordering::Relaxed);
+    });
+
+    if !opts.no_browser {
+        let autofix_state = Arc::clone(&state);
+        tokio::spawn(async move {
+            maybe_run_startup_autofix(&autofix_state).await;
+        });
+    }
+
     let ui_listener = match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await {
         Ok(l) => l,
         Err(e) => {
@@ -2508,6 +2533,7 @@ async fn main() {
     };
     let local_port = ui_listener.local_addr().map(|a| a.port()).unwrap_or(0);
     state.local_ui_port.store(local_port, Ordering::Relaxed);
+    write_instance_lock(local_port);
 
     let local_url = format!("http://127.0.0.1:{local_port}");
     println!("WireDrop started ({})", state.hostname);
@@ -2572,17 +2598,20 @@ async fn main() {
         let _ = tokio::join!(discovery_handle, mode_b_handle, mode_a_handle, queue_handle);
     })
     .await;
+    cleanup_instance_lock();
 }
 
 
 === C:\Dev\Rust File Transfer shi\src\network.rs ===
 use crate::protocol::{
     AppState, DiscoveryBeacon, NetworkInterfaceInfo, NetworkStatus, PeerInfo,
-    DISCOVERY_INTERVAL_SECS, PEER_TIMEOUT_SECS, now_unix_ms,
+    DISCOVERY_INTERVAL_SECS, PEER_TIMEOUT_SECS, now_unix_ms, now_unix_secs,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::future::Future;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -2962,6 +2991,111 @@ fn check_windows_profile_and_firewall(_selected_iface: Option<&str>) -> (Option<
     (Some(true), Some(true))
 }
 
+pub fn encode_utf16le_base64(input: &str) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut bytes = Vec::with_capacity(input.len() * 2);
+    for unit in input.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Deduplicate discovered peers by normalized `hostname.to_uppercase()`, dropping self-beacons
+/// and preferring `is_apipa == true` (`169.254.x.x`) over non-APIPA addresses.
+pub fn upsert_discovered_peer(
+    peers: &mut HashMap<String, PeerInfo>,
+    local_hostname: &str,
+    beacon: DiscoveryBeacon,
+    src_ip: Option<IpAddr>,
+    now_ms: u64,
+) {
+    let beacon_host = beacon.hostname.trim();
+    if !local_hostname.trim().is_empty() && beacon_host.eq_ignore_ascii_case(local_hostname.trim()) {
+        return;
+    }
+
+    let peer_ip = if beacon.ip.trim().is_empty() {
+        src_ip.map(|ip| ip.to_string()).unwrap_or_default()
+    } else {
+        beacon.ip.trim().to_string()
+    };
+    if peer_ip.is_empty() {
+        return;
+    }
+
+    let is_apipa = beacon.is_apipa
+        || peer_ip
+            .parse::<Ipv4Addr>()
+            .map(is_apipa_ipv4)
+            .unwrap_or(false);
+
+    let key = if beacon_host.is_empty() {
+        peer_ip.to_uppercase()
+    } else {
+        beacon_host.to_uppercase()
+    };
+
+    if let Some(existing) = peers.get(&key) {
+        let not_expired =
+            now_ms.saturating_sub(existing.last_seen_unix_ms) <= PEER_TIMEOUT_SECS * 1000;
+        if not_expired && existing.is_apipa && !is_apipa {
+            // Keep the active 169.254.x.x Direct Ethernet address instead of downgrading to Wi-Fi
+            return;
+        }
+    }
+
+    let display_host = if beacon_host.is_empty() {
+        peer_ip.clone()
+    } else {
+        beacon_host.to_string()
+    };
+
+    peers.insert(
+        key.clone(),
+        PeerInfo {
+            instance_id: key,
+            hostname: display_host,
+            ip: peer_ip,
+            tcp_port: beacon.tcp_port,
+            http_port: beacon.http_port,
+            interface_name: beacon.interface_name,
+            is_apipa,
+            auto_accept: beacon.auto_accept,
+            manual: false,
+            last_seen_unix_ms: now_ms,
+        },
+    );
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct AutofixMarker {
+    last_attempt_unix_secs: u64,
+    consecutive_failures: u32,
+}
+
+pub fn autofix_marker_path() -> PathBuf {
+    std::env::temp_dir().join("wiredrop-autofix-state.json")
+}
+
 #[cfg(windows)]
 pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkStatus, String> {
     let selected_iface = {
@@ -2969,24 +3103,36 @@ pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkSta
         st.selected_interface.clone()
     };
 
-    tokio::task::spawn_blocking(move || {
+    let blocking = tokio::task::spawn_blocking(move || {
         use std::os::windows::process::CommandExt;
 
         let iface_clause = match selected_iface {
             Some(ref name) if !name.is_empty() => {
                 let escaped = name.replace('\'', "''");
-                format!(r#"$_.InterfaceAlias -like "Ethernet*" -or $_.InterfaceAlias -eq '{escaped}'"#)
+                format!(
+                    r#"$_.InterfaceAlias -like "Ethernet*" -or $_.InterfaceAlias -eq '{escaped}'"#
+                )
             }
             _ => r#"$_.InterfaceAlias -like "Ethernet*""#.to_string(),
         };
 
         let inner_cmd = format!(
-            r#"Get-NetConnectionProfile | Where-Object {{ {iface_clause} }} | Set-NetConnectionProfile -NetworkCategory Private; if (-not (Get-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -ErrorAction SilentlyContinue)) {{ New-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Direction Inbound -Protocol TCP -LocalPort 9090,9092 -Action Allow -Profile Any | Out-Null }} else {{ Set-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Enabled True -Action Allow -Profile Any | Out-Null }}; if (-not (Get-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -ErrorAction SilentlyContinue)) {{ New-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Direction Inbound -Protocol UDP -LocalPort 9091 -Action Allow -Profile Any | Out-Null }} else {{ Set-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Enabled True -Action Allow -Profile Any | Out-Null }}"#
+            r#"Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object {{ {iface_clause} }} | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue;
+if (-not (Get-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -ErrorAction SilentlyContinue)) {{
+    New-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Direction Inbound -Protocol TCP -LocalPort 9090,9092 -Action Allow -Profile Any | Out-Null
+}} else {{
+    Set-NetFirewallRule -DisplayName 'WireDrop TCP 9090,9092' -Enabled True -Action Allow -Profile Any | Out-Null
+}};
+if (-not (Get-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -ErrorAction SilentlyContinue)) {{
+    New-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Direction Inbound -Protocol UDP -LocalPort 9091 -Action Allow -Profile Any | Out-Null
+}} else {{
+    Set-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -Enabled True -Action Allow -Profile Any | Out-Null
+}}"#
         );
 
-        let encoded_inner = inner_cmd.replace('\'', "''");
+        let encoded = encode_utf16le_base64(&inner_cmd);
         let launcher = format!(
-            "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command','{encoded_inner}'"
+            "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}'"
         );
 
         let output = std::process::Command::new("powershell")
@@ -3011,16 +3157,108 @@ pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkSta
             });
         }
         Ok::<(), String>(())
-    })
-    .await
-    .map_err(|e| format!("Auto-fix task error: {e}"))??;
+    });
 
-    Ok(refresh_network_status(state, true).await)
+    let res = match tokio::time::timeout(Duration::from_secs(30), blocking).await {
+        Ok(Ok(r)) => r,
+        Ok(Err(e)) => Err(format!("Auto-fix task error: {e}")),
+        Err(_) => Err("Elevated firewall setup timed out after 30s".to_string()),
+    };
+
+    if let Err(err) = res {
+        *state.auto_fix_last_error.lock().await = Some(err.clone());
+        return Err(err);
+    }
+
+    let status = refresh_network_status(state, true).await;
+    if status.firewall_rules_present == Some(true) {
+        *state.auto_fix_last_error.lock().await = None;
+    } else {
+        *state.auto_fix_last_error.lock().await =
+            Some("Firewall rules still not detected after setup".to_string());
+    }
+    Ok(status)
 }
 
 #[cfg(not(windows))]
 pub async fn trigger_windows_autofix(state: &Arc<AppState>) -> Result<NetworkStatus, String> {
     Ok(refresh_network_status(state, true).await)
+}
+
+pub async fn run_startup_autofix_with<F, Fut>(
+    state: &Arc<AppState>,
+    marker_path: &Path,
+    now_secs: u64,
+    fix_fn: F,
+) -> bool
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<NetworkStatus, String>>,
+{
+    let fw_ok = state.network_status.read().await.firewall_rules_present == Some(true);
+    if fw_ok {
+        return false;
+    }
+
+    if state.auto_fix_attempted.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+
+    let mut marker: AutofixMarker = std::fs::read_to_string(marker_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+
+    if marker.consecutive_failures >= 2 && now_secs.saturating_sub(marker.last_attempt_unix_secs) < 600
+    {
+        *state.auto_fix_last_error.lock().await = Some(
+            "Automatic firewall setup paused after repeated failures â€” click Fix to retry manually"
+                .to_string(),
+        );
+        return false;
+    }
+
+    match fix_fn().await {
+        Ok(status) if status.firewall_rules_present == Some(true) => {
+            marker.consecutive_failures = 0;
+            marker.last_attempt_unix_secs = now_secs;
+            if let Ok(json) = serde_json::to_string(&marker) {
+                let _ = std::fs::write(marker_path, json);
+            }
+            *state.auto_fix_last_error.lock().await = None;
+            true
+        }
+        Ok(_) => {
+            marker.consecutive_failures = marker.consecutive_failures.saturating_add(1);
+            marker.last_attempt_unix_secs = now_secs;
+            if let Ok(json) = serde_json::to_string(&marker) {
+                let _ = std::fs::write(marker_path, json);
+            }
+            *state.auto_fix_last_error.lock().await = Some(
+                "Firewall rules were not verified after auto-fix â€” click Fix to retry".to_string(),
+            );
+            false
+        }
+        Err(err) => {
+            marker.consecutive_failures = marker.consecutive_failures.saturating_add(1);
+            marker.last_attempt_unix_secs = now_secs;
+            if let Ok(json) = serde_json::to_string(&marker) {
+                let _ = std::fs::write(marker_path, json);
+            }
+            *state.auto_fix_last_error.lock().await = Some(err);
+            false
+        }
+    }
+}
+
+pub async fn maybe_run_startup_autofix(state: &Arc<AppState>) {
+    let marker = autofix_marker_path();
+    let now = now_unix_secs();
+    let state_clone = Arc::clone(state);
+    let _ = run_startup_autofix_with(state, &marker, now, move || async move {
+        trigger_windows_autofix(&state_clone).await
+    })
+    .await;
 }
 
 pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> NetworkStatus {
@@ -3096,7 +3334,15 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         .as_ref()
         .map(|ip| format!("http://{ip}:{}", state.mode_a_port));
 
-    let (ready, status_level, status_label) = if interfaces.is_empty() {
+    let discovery_error = state.discovery_error.read().await.clone();
+
+    let (ready, status_level, status_label) = if let Some(ref derr) = discovery_error {
+        (
+            false,
+            "amber".to_string(),
+            format!("Discovery Blocked ({derr})"),
+        )
+    } else if interfaces.is_empty() {
         (
             false,
             "red".to_string(),
@@ -3111,18 +3357,20 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         )
     } else if is_apipa {
         let ip_str = selected_ip.as_deref().unwrap_or("169.254.x.x");
-        match (eth_private, fw_present) {
-            (Some(true), Some(true)) => (
+        // Treat network ready as soon as both inbound -Profile Any firewall rules exist,
+        // even if Windows leaves the Unidentified Network category on Public.
+        match fw_present {
+            Some(true) => (
                 true,
                 "green".to_string(),
                 format!("Wired â€¢ {ip_str}"),
             ),
-            (Some(false), _) | (_, Some(false)) => (
+            Some(false) => (
                 false,
                 "amber".to_string(),
                 format!("Fix â€¢ {ip_str}"),
             ),
-            _ => (
+            None => (
                 true,
                 "green".to_string(),
                 format!("Wired â€¢ {ip_str}"),
@@ -3135,14 +3383,14 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         } else {
             "Wired LAN"
         };
-        match (eth_private, fw_present) {
-            (Some(true), Some(true)) => (true, "green".to_string(), format!("{prefix} â€¢ {ip_str}")),
-            (Some(false), _) | (_, Some(false)) => (
+        match fw_present {
+            Some(true) => (true, "green".to_string(), format!("{prefix} â€¢ {ip_str}")),
+            Some(false) => (
                 false,
                 "amber".to_string(),
-                format!("Fix Firewall â€¢ {ip_str}"),
+                format!("Fix â€¢ {ip_str}"),
             ),
-            _ => (true, "green".to_string(), format!("{prefix} â€¢ {ip_str}")),
+            None => (true, "green".to_string(), format!("{prefix} â€¢ {ip_str}")),
         }
     };
 
@@ -3159,6 +3407,7 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         ready,
         status_level,
         status_label,
+        discovery_error,
         interfaces,
     };
 
@@ -3215,6 +3464,7 @@ async fn send_discovery_beacons(state: &Arc<AppState>) {
                 if bcast != apipa_bcast {
                     targets.push((ip, apipa_bcast));
                 }
+                targets.push((ip, Ipv4Addr::BROADCAST));
             }
         }
     }
@@ -3234,9 +3484,15 @@ pub async fn run_discovery_service(state: Arc<AppState>, mut shutdown_rx: watch:
     let recv_socket = match UdpSocket::bind(bind_addr).await {
         Ok(sock) => {
             let _ = sock.set_broadcast(true);
+            *state.discovery_error.write().await = None;
             Some(sock)
         }
-        Err(_) => None,
+        Err(e) => {
+            let msg = format!("UDP {} bind failed: {e}", state.discovery_port);
+            eprintln!("WireDrop discovery error: {msg}");
+            *state.discovery_error.write().await = Some(msg);
+            None
+        }
     };
 
     let mut last_full_check: Option<Instant> = None;
@@ -3276,28 +3532,14 @@ pub async fn run_discovery_service(state: Arc<AppState>, mut shutdown_rx: watch:
             } => {
                 if let Ok((len, src_addr)) = res {
                     if let Ok(beacon) = serde_json::from_slice::<DiscoveryBeacon>(&recv_buf[..len]) {
-                        if beacon.instance_id == state.instance_id {
-                            continue;
-                        }
-                        let peer_ip = if beacon.ip.is_empty() {
-                            src_addr.ip().to_string()
-                        } else {
-                            beacon.ip
-                        };
-                        let peer = PeerInfo {
-                            instance_id: beacon.instance_id.clone(),
-                            hostname: beacon.hostname,
-                            ip: peer_ip,
-                            tcp_port: beacon.tcp_port,
-                            http_port: beacon.http_port,
-                            interface_name: beacon.interface_name,
-                            is_apipa: beacon.is_apipa,
-                            auto_accept: beacon.auto_accept,
-                            manual: false,
-                            last_seen_unix_ms: now_unix_ms(),
-                        };
                         let mut peers = state.peers.write().await;
-                        peers.insert(beacon.instance_id, peer);
+                        upsert_discovered_peer(
+                            &mut peers,
+                            &state.hostname,
+                            beacon,
+                            Some(src_addr.ip()),
+                            now_unix_ms(),
+                        );
                     }
                 }
             }
@@ -3379,6 +3621,344 @@ mod tests {
         assert!(sorted[0].is_ethernet);
         assert_eq!(sorted[1].interface_type, "Wi-Fi");
     }
+
+    #[test]
+    fn deduplicates_peers_by_hostname_and_prefers_apipa() {
+        let mut peers = HashMap::new();
+        let now = 1_000_000u64;
+
+        // 1. First beacon arrives over Wi-Fi
+        upsert_discovered_peer(
+            &mut peers,
+            "LOCAL-PC",
+            DiscoveryBeacon {
+                instance_id: "wd-1".to_string(),
+                hostname: "Remote-PC".to_string(),
+                ip: "192.168.18.20".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Wi-Fi".to_string(),
+                is_apipa: false,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            now,
+        );
+        // 2. Second beacon from same hostname arrives over APIPA 169.254.x.x with new instance_id
+        upsert_discovered_peer(
+            &mut peers,
+            "LOCAL-PC",
+            DiscoveryBeacon {
+                instance_id: "wd-2".to_string(),
+                hostname: "remote-pc".to_string(),
+                ip: "169.254.55.8".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Ethernet".to_string(),
+                is_apipa: true,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            now + 100,
+        );
+        // 3. Third beacon from same hostname arrives again over Wi-Fi; must NOT overwrite APIPA
+        upsert_discovered_peer(
+            &mut peers,
+            "LOCAL-PC",
+            DiscoveryBeacon {
+                instance_id: "wd-3".to_string(),
+                hostname: "REMOTE-PC".to_string(),
+                ip: "192.168.18.20".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Wi-Fi".to_string(),
+                is_apipa: false,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            now + 200,
+        );
+
+        assert_eq!(peers.len(), 1);
+        let peer = peers.get("REMOTE-PC").expect("Peer keyed by uppercase hostname");
+        assert_eq!(peer.ip, "169.254.55.8");
+        assert!(peer.is_apipa);
+    }
+
+    #[test]
+    fn ignores_self_beacons_matching_local_hostname() {
+        let mut peers = HashMap::new();
+        upsert_discovered_peer(
+            &mut peers,
+            "DESKTOP-SELF",
+            DiscoveryBeacon {
+                instance_id: "other-instance".to_string(),
+                hostname: "desktop-self".to_string(),
+                ip: "169.254.55.7".to_string(),
+                tcp_port: 9092,
+                http_port: 9090,
+                interface_name: "Ethernet 2".to_string(),
+                is_apipa: true,
+                auto_accept: false,
+                version: "0.1.0".to_string(),
+            },
+            None,
+            1_000_000,
+        );
+        assert!(peers.is_empty());
+    }
+
+    #[test]
+    fn encodes_utf16le_base64_for_powershell() {
+        assert_eq!(encode_utf16le_base64("hi"), "aABpAA==");
+    }
+
+    #[tokio::test]
+    async fn autofix_runs_at_most_once_per_session_and_respects_circuit_breaker() {
+        use std::sync::atomic::AtomicUsize;
+
+        let tmp = tempfile::TempDir::new().unwrap();
+        let marker_path = tmp.path().join("autofix.json");
+        let calls = Arc::new(AtomicUsize::new(0));
+
+        // 1. If firewall is already present, auto-fix does not run at all
+        let state_ok = AppState::new(tmp.path().to_path_buf());
+        state_ok.network_status.write().await.firewall_rules_present = Some(true);
+        let c0 = Arc::clone(&calls);
+        let ran0 = run_startup_autofix_with(&state_ok, &marker_path, 1_000, || {
+            let c = Arc::clone(&c0);
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Ok(NetworkStatus::default())
+            }
+        })
+        .await;
+        assert!(!ran0);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // 2. When firewall is missing, it runs at most once per process lifetime even if called twice
+        let state_a = AppState::new(tmp.path().to_path_buf());
+        state_a.network_status.write().await.firewall_rules_present = Some(false);
+        for _ in 0..2 {
+            let c = Arc::clone(&calls);
+            let _ = run_startup_autofix_with(&state_a, &marker_path, 1_000, || {
+                let c = Arc::clone(&c);
+                async move {
+                    c.fetch_add(1, Ordering::SeqCst);
+                    Err("UAC declined".to_string())
+                }
+            })
+            .await;
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        // 3. Second session fails once more -> consecutive_failures reaches 2
+        let state_b = AppState::new(tmp.path().to_path_buf());
+        state_b.network_status.write().await.firewall_rules_present = Some(false);
+        let c_b = Arc::clone(&calls);
+        let _ = run_startup_autofix_with(&state_b, &marker_path, 1_010, || {
+            let c = Arc::clone(&c_b);
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Err("UAC declined".to_string())
+            }
+        })
+        .await;
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+
+        // 4. Third session within 10 minutes hits circuit breaker -> 0 calls
+        let state_c = AppState::new(tmp.path().to_path_buf());
+        state_c.network_status.write().await.firewall_rules_present = Some(false);
+        let c_c = Arc::clone(&calls);
+        let ran_c = run_startup_autofix_with(&state_c, &marker_path, 1_050, || {
+            let c = Arc::clone(&c_c);
+            async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                Ok(NetworkStatus::default())
+            }
+        })
+        .await;
+        assert!(!ran_c);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert!(state_c.auto_fix_last_error.lock().await.is_some());
+    }
+}
+
+
+=== C:\Dev\Rust File Transfer shi\src\power.rs ===
+use std::sync::{Condvar, Mutex, OnceLock};
+use std::time::Duration;
+
+#[cfg(windows)]
+const ES_CONTINUOUS: u32 = 0x8000_0000;
+#[cfg(windows)]
+const ES_SYSTEM_REQUIRED: u32 = 0x0000_0001;
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn SetThreadExecutionState(es_flags: u32) -> u32;
+}
+
+struct KeepAwakeController {
+    count: Mutex<usize>,
+    cv: Condvar,
+}
+
+static KEEPAWAKE: OnceLock<KeepAwakeController> = OnceLock::new();
+
+fn controller() -> &'static KeepAwakeController {
+    KEEPAWAKE.get_or_init(|| {
+        let ctrl = KeepAwakeController {
+            count: Mutex::new(0),
+            cv: Condvar::new(),
+        };
+        let _ = std::thread::Builder::new()
+            .name("wiredrop-keepawake".to_string())
+            .spawn(|| keep_awake_worker_loop());
+        ctrl
+    })
+}
+
+fn apply_execution_state(active: bool) {
+    #[cfg(windows)]
+    unsafe {
+        if active {
+            SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+        } else {
+            SetThreadExecutionState(ES_CONTINUOUS);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = active;
+}
+
+fn keep_awake_worker_loop() {
+    let ctrl = controller();
+    let mut was_active = false;
+    let mut guard = ctrl.count.lock().unwrap_or_else(|e| e.into_inner());
+    loop {
+        let active = *guard > 0;
+        if active {
+            apply_execution_state(true);
+            was_active = true;
+            let (g, _) = ctrl
+                .cv
+                .wait_timeout(guard, Duration::from_secs(30))
+                .unwrap_or_else(|e| e.into_inner());
+            guard = g;
+        } else {
+            if was_active {
+                apply_execution_state(false);
+                was_active = false;
+            }
+            guard = ctrl.cv.wait(guard).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+}
+
+/// RAII guard that keeps Windows awake (`ES_CONTINUOUS | ES_SYSTEM_REQUIRED`)
+/// while at least one transfer is active or reconnecting.
+pub struct KeepAwakeGuard {
+    _private: (),
+}
+
+impl KeepAwakeGuard {
+    pub fn acquire() -> Self {
+        let ctrl = controller();
+        {
+            let mut count = ctrl.count.lock().unwrap_or_else(|e| e.into_inner());
+            *count += 1;
+            ctrl.cv.notify_all();
+        }
+        Self { _private: () }
+    }
+}
+
+impl Drop for KeepAwakeGuard {
+    fn drop(&mut self) {
+        let ctrl = controller();
+        let mut count = ctrl.count.lock().unwrap_or_else(|e| e.into_inner());
+        *count = count.saturating_sub(1);
+        ctrl.cv.notify_all();
+    }
+}
+
+pub fn active_keep_awake_count() -> usize {
+    let ctrl = controller();
+    *ctrl.count.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Returns `true` if Windows AC Lid Close Action is currently set to Sleep (`0x00000001`).
+#[cfg(windows)]
+pub fn check_lid_close_sleeps_on_ac() -> bool {
+    use std::os::windows::process::CommandExt;
+    let Ok(output) = std::process::Command::new("powercfg")
+        .args(["/q", "SCHEME_CURRENT", "SUB_BUTTONS", "LIDACTION"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    else {
+        return false;
+    };
+    if !output.status.success() {
+        return false;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    for line in text.lines() {
+        let lower = line.to_lowercase();
+        if lower.contains("current ac power setting index") {
+            if let Some(hex_part) = lower.split(':').nth(1) {
+                let trimmed = hex_part.trim().trim_start_matches("0x");
+                if let Ok(val) = u32::from_str_radix(trimmed, 16) {
+                    return val == 1;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[cfg(not(windows))]
+pub fn check_lid_close_sleeps_on_ac() -> bool {
+    false
+}
+
+#[cfg(windows)]
+pub fn set_ac_lid_do_nothing() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let out1 = std::process::Command::new("powercfg")
+        .args([
+            "/setacvalueindex",
+            "SCHEME_CURRENT",
+            "SUB_BUTTONS",
+            "LIDACTION",
+            "0",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("Failed to run powercfg: {e}"))?;
+    if !out1.status.success() {
+        return Err(String::from_utf8_lossy(&out1.stderr).trim().to_string());
+    }
+    let out2 = std::process::Command::new("powercfg")
+        .args(["/setactive", "SCHEME_CURRENT"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("Failed to apply power scheme: {e}"))?;
+    if !out2.status.success() {
+        return Err(String::from_utf8_lossy(&out2.stderr).trim().to_string());
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn set_ac_lid_do_nothing() -> Result<(), String> {
+    Ok(())
 }
 
 
@@ -3386,7 +3966,7 @@ mod tests {
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{oneshot, watch, Mutex, Notify, RwLock};
@@ -3398,6 +3978,12 @@ pub const MODE_B_TCP_PORT: u16 = 9092;
 pub const IO_BUFFER_SIZE: usize = 1024 * 1024;
 pub const DUPLEX_BUFFER_SIZE: usize = 2 * 1024 * 1024;
 pub const MAX_HEADER_BYTES: usize = 1024 * 1024;
+pub const MAX_MANIFEST_BYTES: usize = 64 * 1024 * 1024;
+
+pub const IDLE_IO_TIMEOUT_SECS: u64 = 20;
+pub const RECONNECT_RETRY_INTERVAL_SECS: u64 = 4;
+pub const RECONNECT_MAX_DURATION_SECS: u64 = 600;
+pub const RESUME_TOKEN_TTL_MS: u64 = 30 * 60 * 1000;
 
 pub const DISCOVERY_INTERVAL_SECS: u64 = 2;
 pub const PEER_TIMEOUT_SECS: u64 = 10;
@@ -3416,6 +4002,19 @@ impl Default for ConflictMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ManifestFile {
+    pub rel_path: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ManifestResponse {
+    pub needed_files: Vec<String>,
+    pub already_present_files: u64,
+    pub already_present_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransferHeader {
     pub transfer_id: String,
     pub sender_hostname: String,
@@ -3423,6 +4022,10 @@ pub struct TransferHeader {
     pub total_bytes: u64,
     pub total_files: u64,
     pub conflict_mode: ConflictMode,
+    #[serde(default)]
+    pub resume_token: Option<String>,
+    #[serde(default)]
+    pub has_manifest: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -3505,6 +4108,7 @@ pub struct NetworkStatus {
     pub ready: bool,
     pub status_level: String,
     pub status_label: String,
+    pub discovery_error: Option<String>,
     pub interfaces: Vec<NetworkInterfaceInfo>,
 }
 
@@ -3523,6 +4127,7 @@ impl Default for NetworkStatus {
             ready: false,
             status_level: "amber".to_string(),
             status_label: "Detecting network adapters...".to_string(),
+            discovery_error: None,
             interfaces: Vec::new(),
         }
     }
@@ -3543,6 +4148,7 @@ pub enum TransferPhase {
     WaitingAccept,
     Scanning,
     Active,
+    Reconnecting,
     Completed,
     Failed,
     Declined,
@@ -3595,6 +4201,8 @@ pub struct QueuedFolderItem {
     pub total_files: u64,
     pub total_bytes: u64,
     pub conflict_mode: ConflictMode,
+    #[serde(default)]
+    pub resume_token: String,
     pub added_at_unix_ms: u64,
 }
 
@@ -3610,6 +4218,8 @@ pub struct TelemetrySnapshot {
     pub receive_dir: String,
     pub auto_accept: bool,
     pub bind_all_mode_a: bool,
+    pub lid_close_sleeps: bool,
+    pub auto_fix_last_error: Option<String>,
 }
 
 #[derive(Debug)]
@@ -3617,6 +4227,7 @@ struct SpeedTracker {
     started_at: Instant,
     last_sample_at: Instant,
     last_sample_bytes: u64,
+    baseline_bytes: u64,
     ema_bytes_per_sec: f64,
 }
 
@@ -3627,6 +4238,7 @@ impl SpeedTracker {
             started_at: now,
             last_sample_at: now,
             last_sample_bytes: 0,
+            baseline_bytes: 0,
             ema_bytes_per_sec: 0.0,
         }
     }
@@ -3643,6 +4255,7 @@ pub struct ActiveTransferState {
     pub files_completed: AtomicU64,
     pub files_skipped: AtomicU64,
     pub cancelled: AtomicBool,
+    cancel_tx: watch::Sender<bool>,
     phase: Mutex<TransferPhase>,
     current_file: Mutex<String>,
     error: Mutex<Option<String>>,
@@ -3659,6 +4272,7 @@ impl ActiveTransferState {
         total_bytes: u64,
         total_files: u64,
     ) -> Self {
+        let (cancel_tx, _) = watch::channel(false);
         Self {
             transfer_id,
             direction,
@@ -3670,6 +4284,7 @@ impl ActiveTransferState {
             files_completed: AtomicU64::new(0),
             files_skipped: AtomicU64::new(0),
             cancelled: AtomicBool::new(false),
+            cancel_tx,
             phase: Mutex::new(phase),
             current_file: Mutex::new(String::new()),
             error: Mutex::new(None),
@@ -3678,11 +4293,42 @@ impl ActiveTransferState {
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::Relaxed)
+        self.cancelled.load(Ordering::SeqCst)
     }
 
     pub fn cancel(&self) {
-        self.cancelled.store(true, Ordering::Relaxed);
+        self.cancelled.store(true, Ordering::SeqCst);
+        let _ = self.cancel_tx.send(true);
+    }
+
+    pub fn subscribe_cancel(&self) -> watch::Receiver<bool> {
+        self.cancel_tx.subscribe()
+    }
+
+    pub async fn apply_resume_baseline(&self, skipped_files: u64, skipped_bytes: u64) {
+        self.files_skipped.store(skipped_files, Ordering::Relaxed);
+        self.files_completed.store(skipped_files, Ordering::Relaxed);
+        self.bytes_transferred.store(skipped_bytes, Ordering::Relaxed);
+        let mut tracker = self.speed.lock().await;
+        let now = Instant::now();
+        tracker.started_at = now;
+        tracker.last_sample_at = now;
+        tracker.last_sample_bytes = skipped_bytes;
+        tracker.baseline_bytes = skipped_bytes;
+        tracker.ema_bytes_per_sec = 0.0;
+    }
+
+    pub async fn reset_progress_for_attempt(&self) {
+        self.bytes_transferred.store(0, Ordering::Relaxed);
+        self.files_completed.store(0, Ordering::Relaxed);
+        self.files_skipped.store(0, Ordering::Relaxed);
+        let mut tracker = self.speed.lock().await;
+        let now = Instant::now();
+        tracker.started_at = now;
+        tracker.last_sample_at = now;
+        tracker.last_sample_bytes = 0;
+        tracker.baseline_bytes = 0;
+        tracker.ema_bytes_per_sec = 0.0;
     }
 
     pub async fn set_phase(&self, phase: TransferPhase) {
@@ -3710,6 +4356,19 @@ impl ActiveTransferState {
         self.set_phase(TransferPhase::Failed).await;
     }
 
+    pub async fn set_reconnect_status(&self, msg: String) {
+        {
+            let mut guard = self.error.lock().await;
+            *guard = Some(msg);
+        }
+        self.set_phase(TransferPhase::Reconnecting).await;
+    }
+
+    pub async fn clear_error(&self) {
+        let mut guard = self.error.lock().await;
+        *guard = None;
+    }
+
     pub fn add_bytes(&self, n: u64) {
         self.bytes_transferred.fetch_add(n, Ordering::Relaxed);
     }
@@ -3732,7 +4391,9 @@ impl ActiveTransferState {
         let current_file = self.current_file.lock().await.clone();
         let error = self.error.lock().await.clone();
 
-        let (speed_mbps, eta_seconds) = {
+        let (speed_mbps, eta_seconds) = if matches!(phase, TransferPhase::Reconnecting) {
+            (0.0, None)
+        } else {
             let mut tracker = self.speed.lock().await;
             let now = Instant::now();
             let dt = now.duration_since(tracker.last_sample_at).as_secs_f64();
@@ -3748,14 +4409,15 @@ impl ActiveTransferState {
                 tracker.last_sample_at = now;
                 tracker.last_sample_bytes = bytes;
             }
+            let transferred_this_session = bytes.saturating_sub(tracker.baseline_bytes);
             let effective_bps = if matches!(phase, TransferPhase::Completed) {
                 let total_secs = now.duration_since(tracker.started_at).as_secs_f64().max(0.001);
-                bytes as f64 / total_secs
+                transferred_this_session as f64 / total_secs
             } else if tracker.ema_bytes_per_sec > 0.0 {
                 tracker.ema_bytes_per_sec
             } else {
                 let total_secs = now.duration_since(tracker.started_at).as_secs_f64().max(0.001);
-                bytes as f64 / total_secs
+                transferred_this_session as f64 / total_secs
             };
             let mbps = effective_bps / (1024.0 * 1024.0);
             let eta = if matches!(phase, TransferPhase::Active)
@@ -3795,6 +4457,13 @@ pub fn now_unix_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+pub fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
 }
 
 pub fn generate_id(prefix: &str) -> String {
@@ -3841,10 +4510,17 @@ pub struct AppState {
     pub peers: RwLock<HashMap<String, PeerInfo>>,
     pub network_status: RwLock<NetworkStatus>,
     pub pending_incoming: Mutex<HashMap<String, PendingIncomingEntry>>,
+    pub accepted_resume_tokens: Mutex<HashMap<String, u64>>,
     pub send_queue: Mutex<Vec<QueuedFolderItem>>,
     pub queue_notify: Notify,
     pub active_transfers: RwLock<HashMap<String, Arc<ActiveTransferState>>>,
     pub recent_transfers: RwLock<Vec<TransferProgress>>,
+    pub discovery_error: RwLock<Option<String>>,
+    pub auto_fix_attempted: AtomicBool,
+    pub auto_fix_last_error: Mutex<Option<String>>,
+    pub lid_close_sleeps: AtomicBool,
+    pub sse_clients: AtomicUsize,
+    pub ever_had_ui_client: AtomicBool,
     pub mode_a_rebind_tx: watch::Sender<String>,
     pub shutdown_tx: watch::Sender<bool>,
 }
@@ -3868,10 +4544,17 @@ impl AppState {
             peers: RwLock::new(HashMap::new()),
             network_status: RwLock::new(NetworkStatus::default()),
             pending_incoming: Mutex::new(HashMap::new()),
+            accepted_resume_tokens: Mutex::new(HashMap::new()),
             send_queue: Mutex::new(Vec::new()),
             queue_notify: Notify::new(),
             active_transfers: RwLock::new(HashMap::new()),
             recent_transfers: RwLock::new(Vec::new()),
+            discovery_error: RwLock::new(None),
+            auto_fix_attempted: AtomicBool::new(false),
+            auto_fix_last_error: Mutex::new(None),
+            lid_close_sleeps: AtomicBool::new(false),
+            sse_clients: AtomicUsize::new(0),
+            ever_had_ui_client: AtomicBool::new(false),
             mode_a_rebind_tx,
             shutdown_tx,
         })
@@ -3938,6 +4621,7 @@ impl AppState {
         let recent_transfers = self.recent_transfers.read().await.clone();
         let shared_folders = self.shared_folders.read().await.clone();
         let receive_dir = self.receive_dir.read().await.to_string_lossy().into_owned();
+        let auto_fix_last_error = self.auto_fix_last_error.lock().await.clone();
 
         TelemetrySnapshot {
             network,
@@ -3950,26 +4634,33 @@ impl AppState {
             receive_dir,
             auto_accept: self.auto_accept.load(Ordering::Relaxed),
             bind_all_mode_a: self.bind_all_mode_a.load(Ordering::Relaxed),
+            lid_close_sleeps: self.lid_close_sleeps.load(Ordering::Relaxed),
+            auto_fix_last_error,
         }
     }
 }
 
 
 === C:\Dev\Rust File Transfer shi\src\transfer.rs ===
+use crate::power::KeepAwakeGuard;
 use crate::protocol::{
-    ActiveTransferState, AppState, ConflictMode, PendingIncomingEntry, PendingIncomingInfo,
-    QueuedFolderItem, TransferDecision, TransferDirection, TransferHeader, TransferPhase,
-    TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE, MAX_HEADER_BYTES, generate_id,
+    ActiveTransferState, AppState, ConflictMode, ManifestFile, ManifestResponse,
+    PendingIncomingEntry, PendingIncomingInfo, QueuedFolderItem, TransferDecision,
+    TransferDirection, TransferHeader, TransferPhase, TransferResult, DUPLEX_BUFFER_SIZE,
+    IDLE_IO_TIMEOUT_SECS, IO_BUFFER_SIZE, MAX_HEADER_BYTES, MAX_MANIFEST_BYTES,
+    RECONNECT_MAX_DURATION_SECS, RECONNECT_RETRY_INTERVAL_SECS, RESUME_TOKEN_TTL_MS, generate_id,
     now_unix_ms,
 };
+use socket2::{SockRef, TcpKeepalive};
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
+use std::future::Future;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tar::{Archive, Builder, EntryType, Header};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
@@ -3989,17 +4680,29 @@ pub struct ExtractStats {
     pub bytes_written: u64,
 }
 
-/// Bind a TCP listener with `SO_REUSEADDR` enabled so back-to-back transfers and rebinds
-/// never fail with WinError 10048.
+/// Bind a TCP listener exclusively on Windows (preventing port hijacking across instances),
+/// while allowing `SO_REUSEADDR` on non-Windows platforms.
 pub fn bind_reusable_tcp_listener(addr: SocketAddr) -> io::Result<TcpListener> {
     let socket = if addr.is_ipv4() {
         TcpSocket::new_v4()?
     } else {
         TcpSocket::new_v6()?
     };
+    #[cfg(not(windows))]
     socket.set_reuseaddr(true)?;
     socket.bind(addr)?;
     socket.listen(1024)
+}
+
+/// Enable `TCP_NODELAY` and TCP keepalive (10s idle, 3s interval) so Windows detects dead
+/// half-open peers quickly after sleep or cable unplug.
+pub fn configure_tcp_keepalive(stream: &TcpStream) {
+    let _ = stream.set_nodelay(true);
+    let sock_ref = SockRef::from(stream);
+    let keepalive = TcpKeepalive::new()
+        .with_time(Duration::from_secs(10))
+        .with_interval(Duration::from_secs(3));
+    let _ = sock_ref.set_tcp_keepalive(&keepalive);
 }
 
 /// Convert a local filesystem path to a Windows extended-length `\\?\` path when long,
@@ -4044,6 +4747,12 @@ pub fn to_windows_long_path(path: &Path) -> PathBuf {
     {
         path.to_path_buf()
     }
+}
+
+pub fn part_path_for(target: &Path) -> PathBuf {
+    let mut os = target.as_os_str().to_os_string();
+    os.push(".wiredrop.part");
+    PathBuf::from(os)
 }
 
 /// Strictly validate and sanitize a relative path from an untrusted tar entry or HTTP upload.
@@ -4142,6 +4851,118 @@ pub fn scan_folder_sync(root: &Path) -> io::Result<FolderStats> {
     })
 }
 
+fn path_to_tar_slash_string(path: &Path) -> String {
+    path.components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Walk `source_root` and produce the exact file manifest (`rel_path` + `size`) used for
+/// skip-before-send resume.
+pub fn collect_manifest_sync(
+    source_root: &Path,
+    archive_root_name: &str,
+) -> io::Result<(Vec<ManifestFile>, u64)> {
+    let clean_root_name = sanitize_relative_path(archive_root_name)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    if clean_root_name.as_os_str().is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Folder name cannot be empty",
+        ));
+    }
+
+    let long_source = to_windows_long_path(source_root);
+    let root_meta = fs::symlink_metadata(&long_source)?;
+    let mut files = Vec::new();
+    let mut total_bytes = 0u64;
+
+    if root_meta.is_file() {
+        let len = root_meta.len();
+        files.push(ManifestFile {
+            rel_path: path_to_tar_slash_string(&clean_root_name),
+            size: len,
+        });
+        return Ok((files, len));
+    }
+    if !root_meta.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Selected path is neither a file nor a directory",
+        ));
+    }
+
+    let mut stack = vec![(long_source, clean_root_name)];
+    while let Some((dir_fs, dir_rel)) = stack.pop() {
+        let mut children: Vec<(PathBuf, PathBuf, fs::Metadata)> = Vec::new();
+        for entry_res in fs::read_dir(&dir_fs)? {
+            let entry = entry_res?;
+            let child_fs = to_windows_long_path(&entry.path());
+            let md = fs::symlink_metadata(&child_fs)?;
+            if md.file_type().is_symlink() {
+                continue;
+            }
+            let child_rel = dir_rel.join(entry.file_name());
+            children.push((child_fs, child_rel, md));
+        }
+        children.sort_by(|a, b| a.1.cmp(&b.1));
+
+        for (child_fs, child_rel, md) in children {
+            if md.is_dir() {
+                stack.push((child_fs, child_rel));
+            } else if md.is_file() {
+                let len = md.len();
+                total_bytes += len;
+                files.push(ManifestFile {
+                    rel_path: path_to_tar_slash_string(&child_rel),
+                    size: len,
+                });
+            }
+        }
+    }
+
+    Ok((files, total_bytes))
+}
+
+/// Compare an incoming manifest against `dest_root` on disk, returning only files that are
+/// missing or have a mismatched size (incomplete `.wiredrop.part` files are never counted).
+pub fn check_manifest_against_dest_sync(
+    dest_root: &Path,
+    files: &[ManifestFile],
+) -> io::Result<ManifestResponse> {
+    let mut needed_files = Vec::new();
+    let mut already_present_files = 0u64;
+    let mut already_present_bytes = 0u64;
+
+    for mf in files {
+        let rel = sanitize_relative_path(&mf.rel_path)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let target = dest_root.join(&rel);
+        let long_target = to_windows_long_path(&target);
+        if let Ok(md) = fs::metadata(&long_target) {
+            if md.is_file() && md.len() == mf.size {
+                already_present_files += 1;
+                already_present_bytes += mf.size;
+                continue;
+            }
+        }
+        needed_files.push(mf.rel_path.clone());
+    }
+
+    Ok(ManifestResponse {
+        needed_files,
+        already_present_files,
+        already_present_bytes,
+    })
+}
+
 struct CountingReader<'a, R: Read> {
     inner: R,
     transfer: Option<&'a ActiveTransferState>,
@@ -4167,16 +4988,6 @@ impl<'a, R: Read> Read for CountingReader<'a, R> {
     }
 }
 
-fn path_to_tar_slash_string(path: &Path) -> String {
-    path.components()
-        .filter_map(|c| match c {
-            Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
-            _ => None,
-        })
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
 /// Stream an uncompressed tar archive of `source_root` (wrapped under `archive_root_name`)
 /// directly into `writer`.
 pub fn write_folder_tar_sync<W: Write>(
@@ -4184,6 +4995,18 @@ pub fn write_folder_tar_sync<W: Write>(
     archive_root_name: &str,
     writer: W,
     transfer: Option<&ActiveTransferState>,
+) -> io::Result<()> {
+    write_folder_tar_filtered_sync(source_root, archive_root_name, writer, transfer, None)
+}
+
+/// Stream an uncompressed tar archive containing only files in `only_files` (if `Some`),
+/// while preserving directory entries.
+pub fn write_folder_tar_filtered_sync<W: Write>(
+    source_root: &Path,
+    archive_root_name: &str,
+    writer: W,
+    transfer: Option<&ActiveTransferState>,
+    only_files: Option<&HashSet<String>>,
 ) -> io::Result<()> {
     let clean_root_name = sanitize_relative_path(archive_root_name)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
@@ -4201,12 +5024,15 @@ pub fn write_folder_tar_sync<W: Write>(
 
     if root_meta.is_file() {
         let rel = path_to_tar_slash_string(&clean_root_name);
-        if let Some(t) = transfer {
-            t.try_set_current_file(&rel);
-        }
-        append_single_file(&mut builder, &long_source, &rel, &root_meta, transfer)?;
-        if let Some(t) = transfer {
-            t.inc_files_completed();
+        let should_send = only_files.map(|s| s.contains(&rel)).unwrap_or(true);
+        if should_send {
+            if let Some(t) = transfer {
+                t.try_set_current_file(&rel);
+            }
+            append_single_file(&mut builder, &long_source, &rel, &root_meta, transfer)?;
+            if let Some(t) = transfer {
+                t.inc_files_completed();
+            }
         }
         builder.finish()?;
         builder.into_inner()?.flush()?;
@@ -4248,6 +5074,10 @@ pub fn write_folder_tar_sync<W: Write>(
                 append_dir_entry(&mut builder, &tar_name, &md)?;
                 stack.push((child_fs, child_rel));
             } else if md.is_file() {
+                let should_send = only_files.map(|s| s.contains(&tar_name)).unwrap_or(true);
+                if !should_send {
+                    continue;
+                }
                 if let Some(t) = transfer {
                     t.try_set_current_file(&tar_name);
                 }
@@ -4321,8 +5151,23 @@ fn ensure_dir_cached(dir: &Path, cache: &mut HashSet<PathBuf>) -> io::Result<()>
     Ok(())
 }
 
-/// Extract an incoming tar stream into `dest_root` with path traversal protection,
-/// Windows long-path support, and `ConflictMode` handling.
+fn promote_part_file(long_part: &Path, long_target: &Path) -> io::Result<()> {
+    if let Ok(existing) = fs::metadata(long_target) {
+        let mut perms = existing.permissions();
+        if perms.readonly() {
+            perms.set_readonly(false);
+            let _ = fs::set_permissions(long_target, perms);
+        }
+    }
+    if fs::rename(long_part, long_target).is_err() {
+        let _ = fs::remove_file(long_target);
+        fs::rename(long_part, long_target)?;
+    }
+    Ok(())
+}
+
+/// Extract an incoming tar stream into `dest_root` atomically via `.wiredrop.part` files,
+/// with path traversal protection, Windows long-path support, and `ConflictMode` handling.
 pub fn extract_tar_stream_sync<R: Read>(
     reader: R,
     dest_root: &Path,
@@ -4405,23 +5250,20 @@ pub fn extract_tar_stream_sync<R: Read>(
             }
         }
 
-        if let Ok(existing) = fs::metadata(&long_target) {
-            let mut perms = existing.permissions();
-            if perms.readonly() {
-                perms.set_readonly(false);
-                let _ = fs::set_permissions(&long_target, perms);
-            }
-        }
+        let part_path = part_path_for(&target_path);
+        let long_part = to_windows_long_path(&part_path);
 
         let mut out_file = OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(true)
-            .open(&long_target)?;
+            .open(&long_part)?;
 
+        let mut entry_bytes_written = 0u64;
         loop {
             if let Some(t) = transfer {
                 if t.is_cancelled() {
+                    drop(out_file);
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
                         "Transfer cancelled",
@@ -4433,12 +5275,26 @@ pub fn extract_tar_stream_sync<R: Read>(
                 break;
             }
             out_file.write_all(&scratch[..n])?;
+            entry_bytes_written += n as u64;
             bytes_written += n as u64;
             if let Some(t) = transfer {
                 t.add_bytes(n as u64);
             }
         }
         out_file.flush()?;
+        drop(out_file);
+
+        if entry_bytes_written != entry_size {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                format!(
+                    "Incomplete file '{}': wrote {entry_bytes_written} of {entry_size} bytes",
+                    rel_display
+                ),
+            ));
+        }
+
+        promote_part_file(&long_part, &long_target)?;
 
         files_written += 1;
         if let Some(t) = transfer {
@@ -4453,39 +5309,125 @@ pub fn extract_tar_stream_sync<R: Read>(
     })
 }
 
+async fn io_cancellable<F, T>(
+    fut: F,
+    cancel_rx: Option<&mut watch::Receiver<bool>>,
+    timeout_secs: u64,
+    op_label: &str,
+) -> io::Result<T>
+where
+    F: Future<Output = io::Result<T>>,
+{
+    if let Some(rx) = cancel_rx {
+        if *rx.borrow() {
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "Transfer cancelled",
+            ));
+        }
+        tokio::select! {
+            _ = rx.changed() => {
+                Err(io::Error::new(io::ErrorKind::Interrupted, "Transfer cancelled"))
+            }
+            res = tokio::time::timeout(Duration::from_secs(timeout_secs), fut) => {
+                match res {
+                    Ok(inner) => inner,
+                    Err(_) => Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        format!("{op_label} timed out after {timeout_secs}s (link stalled)"),
+                    )),
+                }
+            }
+        }
+    } else {
+        match tokio::time::timeout(Duration::from_secs(timeout_secs), fut).await {
+            Ok(inner) => inner,
+            Err(_) => Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("{op_label} timed out after {timeout_secs}s (link stalled)"),
+            )),
+        }
+    }
+}
+
 pub async fn write_json_frame<W: AsyncWrite + Unpin, T: serde::Serialize>(
     writer: &mut W,
     msg: &T,
 ) -> io::Result<()> {
+    write_json_frame_cancellable(writer, msg, None, MAX_HEADER_BYTES).await
+}
+
+pub async fn write_json_frame_cancellable<W: AsyncWrite + Unpin, T: serde::Serialize>(
+    writer: &mut W,
+    msg: &T,
+    mut cancel_rx: Option<&mut watch::Receiver<bool>>,
+    max_bytes: usize,
+) -> io::Result<()> {
     let payload = serde_json::to_vec(msg)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
-    if payload.len() > MAX_HEADER_BYTES {
+    if payload.len() > max_bytes {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "JSON frame exceeds maximum allowed size",
         ));
     }
     let len_bytes = (payload.len() as u32).to_be_bytes();
-    writer.write_all(&len_bytes).await?;
-    writer.write_all(&payload).await?;
-    writer.flush().await?;
-    Ok(())
+    io_cancellable(
+        async {
+            writer.write_all(&len_bytes).await?;
+            writer.write_all(&payload).await?;
+            writer.flush().await
+        },
+        cancel_rx.as_deref_mut(),
+        IDLE_IO_TIMEOUT_SECS,
+        "Socket write",
+    )
+    .await
 }
 
 pub async fn read_json_frame<R: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
     reader: &mut R,
 ) -> io::Result<T> {
+    read_json_frame_cancellable(reader, None, MAX_HEADER_BYTES, IDLE_IO_TIMEOUT_SECS).await
+}
+
+pub async fn read_json_frame_cancellable<R: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
+    reader: &mut R,
+    mut cancel_rx: Option<&mut watch::Receiver<bool>>,
+    max_bytes: usize,
+    timeout_secs: u64,
+) -> io::Result<T> {
     let mut len_buf = [0u8; 4];
-    reader.read_exact(&mut len_buf).await?;
+    io_cancellable(
+        async {
+            reader.read_exact(&mut len_buf).await?;
+            Ok(())
+        },
+        cancel_rx.as_deref_mut(),
+        timeout_secs,
+        "Socket read",
+    )
+    .await?;
+
     let len = u32::from_be_bytes(len_buf) as usize;
-    if len == 0 || len > MAX_HEADER_BYTES {
+    if len == 0 || len > max_bytes {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("Invalid JSON frame length: {len}"),
         ));
     }
     let mut payload = vec![0u8; len];
-    reader.read_exact(&mut payload).await?;
+    io_cancellable(
+        async {
+            reader.read_exact(&mut payload).await?;
+            Ok(())
+        },
+        cancel_rx,
+        IDLE_IO_TIMEOUT_SECS,
+        "Socket read",
+    )
+    .await?;
+
     serde_json::from_slice(&payload)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("Invalid JSON frame: {e}")))
 }
@@ -4511,15 +5453,32 @@ pub async fn read_optional_json_frame<R: AsyncRead + Unpin, T: serde::de::Deseri
         ));
     }
     let mut payload = vec![0u8; len];
-    reader.read_exact(&mut payload).await?;
+    io_cancellable(
+        async {
+            reader.read_exact(&mut payload).await?;
+            Ok(())
+        },
+        None,
+        IDLE_IO_TIMEOUT_SECS,
+        "Handshake read",
+    )
+    .await?;
     let val = serde_json::from_slice(&payload)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("Invalid JSON frame: {e}")))?;
     Ok(Some(val))
 }
 
 pub async fn write_session_end<W: AsyncWrite + Unpin>(writer: &mut W) -> io::Result<()> {
-    writer.write_all(&0u32.to_be_bytes()).await?;
-    writer.flush().await
+    io_cancellable(
+        async {
+            writer.write_all(&0u32.to_be_bytes()).await?;
+            writer.flush().await
+        },
+        None,
+        IDLE_IO_TIMEOUT_SECS,
+        "Session end write",
+    )
+    .await
 }
 
 pub async fn write_chunked_tar_from_duplex<W: AsyncWrite + Unpin>(
@@ -4527,6 +5486,7 @@ pub async fn write_chunked_tar_from_duplex<W: AsyncWrite + Unpin>(
     writer: &mut W,
     transfer: Option<&ActiveTransferState>,
 ) -> io::Result<()> {
+    let mut cancel_rx = transfer.map(|t| t.subscribe_cancel());
     let mut buf = vec![0u8; 256 * 1024];
     loop {
         if let Some(t) = transfer {
@@ -4537,15 +5497,37 @@ pub async fn write_chunked_tar_from_duplex<W: AsyncWrite + Unpin>(
                 ));
             }
         }
-        let n = duplex_rx.read(&mut buf).await?;
+        let n = io_cancellable(
+            duplex_rx.read(&mut buf),
+            cancel_rx.as_mut(),
+            IDLE_IO_TIMEOUT_SECS,
+            "Tar producer read",
+        )
+        .await?;
         if n == 0 {
             break;
         }
-        writer.write_all(&(n as u32).to_be_bytes()).await?;
-        writer.write_all(&buf[..n]).await?;
+        io_cancellable(
+            async {
+                writer.write_all(&(n as u32).to_be_bytes()).await?;
+                writer.write_all(&buf[..n]).await
+            },
+            cancel_rx.as_mut(),
+            IDLE_IO_TIMEOUT_SECS,
+            "TCP chunk write",
+        )
+        .await?;
     }
-    writer.write_all(&0u32.to_be_bytes()).await?;
-    writer.flush().await?;
+    io_cancellable(
+        async {
+            writer.write_all(&0u32.to_be_bytes()).await?;
+            writer.flush().await
+        },
+        cancel_rx.as_mut(),
+        IDLE_IO_TIMEOUT_SECS,
+        "TCP EOF flush",
+    )
+    .await?;
     Ok(())
 }
 
@@ -4554,6 +5536,7 @@ async fn read_chunked_tar_to_duplex<R: AsyncRead + Unpin>(
     duplex_tx: &mut tokio::io::DuplexStream,
     transfer: &ActiveTransferState,
 ) -> io::Result<()> {
+    let mut cancel_rx = transfer.subscribe_cancel();
     let mut buf = vec![0u8; 256 * 1024];
     loop {
         if transfer.is_cancelled() {
@@ -4563,7 +5546,17 @@ async fn read_chunked_tar_to_duplex<R: AsyncRead + Unpin>(
             ));
         }
         let mut len_buf = [0u8; 4];
-        reader.read_exact(&mut len_buf).await?;
+        io_cancellable(
+            async {
+                reader.read_exact(&mut len_buf).await?;
+                Ok(())
+            },
+            Some(&mut cancel_rx),
+            IDLE_IO_TIMEOUT_SECS,
+            "TCP chunk header read",
+        )
+        .await?;
+
         let mut remaining = u32::from_be_bytes(len_buf) as usize;
         if remaining == 0 {
             break;
@@ -4576,14 +5569,26 @@ async fn read_chunked_tar_to_duplex<R: AsyncRead + Unpin>(
         }
         while remaining > 0 {
             let to_read = remaining.min(buf.len());
-            let n = reader.read(&mut buf[..to_read]).await?;
+            let n = io_cancellable(
+                reader.read(&mut buf[..to_read]),
+                Some(&mut cancel_rx),
+                IDLE_IO_TIMEOUT_SECS,
+                "TCP chunk payload read",
+            )
+            .await?;
             if n == 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
                     "Unexpected EOF inside tar chunk",
                 ));
             }
-            duplex_tx.write_all(&buf[..n]).await?;
+            io_cancellable(
+                duplex_tx.write_all(&buf[..n]),
+                Some(&mut cancel_rx),
+                IDLE_IO_TIMEOUT_SECS,
+                "Duplex extract pipe write",
+            )
+            .await?;
             remaining -= n;
         }
     }
@@ -4599,11 +5604,8 @@ pub async fn send_folder_to_peer(
     folder_path: PathBuf,
     conflict_mode: ConflictMode,
 ) -> Result<TransferResult, String> {
-    let mut stream = tokio::time::timeout(Duration::from_secs(15), TcpStream::connect(peer_addr))
-        .await
-        .map_err(|_| format!("Timed out connecting to {peer_addr}"))?
-        .map_err(|e| format!("Failed to connect to {peer_addr}: {e}"))?;
-    let _ = stream.set_nodelay(true);
+    let _awake = KeepAwakeGuard::acquire();
+    let mut stream = connect_mode_b(peer_addr).await?;
 
     let res = send_one_folder_on_stream(
         &state,
@@ -4611,6 +5613,7 @@ pub async fn send_folder_to_peer(
         peer_label,
         &folder_path,
         conflict_mode,
+        None,
         None,
     )
     .await;
@@ -4627,6 +5630,7 @@ pub async fn send_one_folder_on_stream(
     folder_path: &Path,
     conflict_mode: ConflictMode,
     precomputed_stats: Option<(String, u64, u64)>,
+    resume_token: Option<String>,
 ) -> Result<TransferResult, String> {
     let transfer_id = generate_id("tx");
     let (folder_name, known_bytes, known_files) = match precomputed_stats {
@@ -4644,11 +5648,7 @@ pub async fn send_one_folder_on_stream(
     let transfer = Arc::new(ActiveTransferState::new(
         transfer_id.clone(),
         TransferDirection::Send,
-        if known_files > 0 {
-            TransferPhase::WaitingAccept
-        } else {
-            TransferPhase::Scanning
-        },
+        TransferPhase::Scanning,
         peer_label,
         folder_name.clone(),
         known_bytes,
@@ -4656,14 +5656,14 @@ pub async fn send_one_folder_on_stream(
     ));
     state.register_active_transfer(Arc::clone(&transfer)).await;
 
-    let res = send_one_folder_inner(
+    let res = send_one_folder_on_existing_state(
         state,
         &transfer,
         stream,
         folder_path,
         &folder_name,
         conflict_mode,
-        known_files > 0,
+        resume_token,
     )
     .await;
 
@@ -4691,53 +5691,113 @@ pub async fn send_one_folder_on_stream(
     res
 }
 
-async fn send_one_folder_inner(
+async fn send_one_folder_on_existing_state(
     state: &Arc<AppState>,
     transfer: &Arc<ActiveTransferState>,
     stream: &mut TcpStream,
     folder_path: &Path,
     folder_name: &str,
     conflict_mode: ConflictMode,
-    has_stats: bool,
+    resume_token: Option<String>,
 ) -> Result<TransferResult, String> {
-    if !has_stats {
-        let scan_path = folder_path.to_path_buf();
-        let stats = tokio::task::spawn_blocking(move || scan_folder_sync(&scan_path))
+    if transfer.is_cancelled() {
+        return Err("Transfer cancelled".to_string());
+    }
+
+    transfer.set_phase(TransferPhase::Scanning).await;
+    transfer.reset_progress_for_attempt().await;
+    transfer.clear_error().await;
+
+    let scan_path = folder_path.to_path_buf();
+    let name_for_scan = folder_name.to_string();
+
+    let (manifest_opt, total_files, total_bytes) =
+        if matches!(conflict_mode, ConflictMode::SkipIdentical) {
+            let (files, bytes) = tokio::task::spawn_blocking(move || {
+                collect_manifest_sync(&scan_path, &name_for_scan)
+            })
             .await
             .map_err(|e| format!("Scan task failed: {e}"))?
             .map_err(|e| format!("Failed to scan folder: {e}"))?;
-        transfer.total_bytes.store(stats.total_bytes, Ordering::Relaxed);
-        transfer.total_files.store(stats.total_files, Ordering::Relaxed);
-    }
+            let count = files.len() as u64;
+            (Some(files), count, bytes)
+        } else {
+            let stats = tokio::task::spawn_blocking(move || scan_folder_sync(&scan_path))
+                .await
+                .map_err(|e| format!("Scan task failed: {e}"))?
+                .map_err(|e| format!("Failed to scan folder: {e}"))?;
+            (None, stats.total_files, stats.total_bytes)
+        };
 
+    transfer.total_bytes.store(total_bytes, Ordering::Relaxed);
+    transfer.total_files.store(total_files, Ordering::Relaxed);
     transfer.set_phase(TransferPhase::WaitingAccept).await;
 
+    let has_manifest = manifest_opt.as_ref().map(|m| !m.is_empty()).unwrap_or(false);
     let header = TransferHeader {
         transfer_id: transfer.transfer_id.clone(),
         sender_hostname: state.hostname.clone(),
         folder_name: folder_name.to_string(),
-        total_bytes: transfer.total_bytes.load(Ordering::Relaxed),
-        total_files: transfer.total_files.load(Ordering::Relaxed),
+        total_bytes,
+        total_files,
         conflict_mode,
+        resume_token,
+        has_manifest,
     };
 
-    write_json_frame(stream, &header)
+    let mut cancel_rx = transfer.subscribe_cancel();
+    write_json_frame_cancellable(stream, &header, Some(&mut cancel_rx), MAX_HEADER_BYTES)
         .await
         .map_err(|e| format!("Failed to send handshake header: {e}"))?;
 
-    let decision: TransferDecision = tokio::time::timeout(
-        Duration::from_secs(300),
-        read_json_frame(stream),
-    )
-    .await
-    .map_err(|_| "Timed out waiting for peer to accept transfer".to_string())?
-    .map_err(|e| format!("Failed to read peer decision: {e}"))?;
+    let decision: TransferDecision =
+        read_json_frame_cancellable(stream, Some(&mut cancel_rx), MAX_HEADER_BYTES, 300)
+            .await
+            .map_err(|e| {
+                if e.kind() == io::ErrorKind::Interrupted {
+                    "Transfer cancelled".to_string()
+                } else if e.kind() == io::ErrorKind::TimedOut {
+                    "Timed out waiting for peer to accept transfer".to_string()
+                } else {
+                    format!("Failed to read peer decision: {e}")
+                }
+            })?;
 
     if !decision.accepted {
         return Err(format!(
             "Declined by peer: {}",
             decision.reason.unwrap_or_else(|| "User declined".to_string())
         ));
+    }
+
+    let mut needed_set: Option<HashSet<String>> = None;
+    if let Some(manifest) = manifest_opt {
+        if !manifest.is_empty() {
+            write_json_frame_cancellable(
+                stream,
+                &manifest,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+            )
+            .await
+            .map_err(|e| format!("Failed sending resume manifest: {e}"))?;
+
+            let resp: ManifestResponse = read_json_frame_cancellable(
+                stream,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+                60,
+            )
+            .await
+            .map_err(|e| format!("Failed reading resume manifest response: {e}"))?;
+
+            if resp.already_present_files > 0 || resp.already_present_bytes > 0 {
+                transfer
+                    .apply_resume_baseline(resp.already_present_files, resp.already_present_bytes)
+                    .await;
+            }
+            needed_set = Some(resp.needed_files.into_iter().collect());
+        }
     }
 
     transfer.set_phase(TransferPhase::Active).await;
@@ -4751,7 +5811,13 @@ async fn send_one_folder_inner(
     let tar_handle = tokio::task::spawn_blocking(move || {
         let sync_bridge = SyncIoBridge::new(duplex_tx);
         let buf_writer = BufWriter::with_capacity(IO_BUFFER_SIZE, sync_bridge);
-        write_folder_tar_sync(&src_clone, &name_clone, buf_writer, Some(&transfer_clone))
+        write_folder_tar_filtered_sync(
+            &src_clone,
+            &name_clone,
+            buf_writer,
+            Some(&transfer_clone),
+            needed_set.as_ref(),
+        )
     });
 
     let mut async_writer = tokio::io::BufWriter::with_capacity(IO_BUFFER_SIZE, stream);
@@ -4763,22 +5829,36 @@ async fn send_one_folder_inner(
         .await
         .map_err(|e| format!("Tar builder task panicked: {e}"))?;
 
-    tar_res.map_err(|e| format!("Failed building tar stream: {e}"))?;
+    if transfer.is_cancelled() {
+        return Err("Transfer cancelled".to_string());
+    }
     write_res.map_err(|e| format!("TCP write error: {e}"))?;
+    tar_res.map_err(|e| format!("Failed building tar stream: {e}"))?;
 
-    let result: TransferResult = tokio::time::timeout(
-        Duration::from_secs(60),
-        read_json_frame(stream_ref),
+    let result: TransferResult = read_json_frame_cancellable(
+        stream_ref,
+        Some(&mut cancel_rx),
+        MAX_HEADER_BYTES,
+        IDLE_IO_TIMEOUT_SECS.max(60),
     )
     .await
-    .map_err(|_| "Timed out waiting for peer confirmation".to_string())?
     .map_err(|e| format!("Failed reading peer confirmation: {e}"))?;
 
     Ok(result)
 }
 
+fn is_recoverable_network_error(err: &str) -> bool {
+    let lower = err.to_lowercase();
+    !(lower.contains("cancelled")
+        || lower.contains("declined")
+        || lower.contains("does not exist")
+        || lower.contains("path traversal")
+        || lower.contains("cannot be empty")
+        || lower.contains("invalid"))
+}
+
 /// Persistent queue worker that sends queued folders sequentially on one persistent TCP
-/// connection per peer.
+/// connection per peer, with automatic reconnect & fast manifest resume on sleep/drop.
 pub async fn run_queue_worker(state: Arc<AppState>, mut shutdown_rx: watch::Receiver<bool>) {
     let mut persistent_conn: Option<(SocketAddr, TcpStream)> = None;
 
@@ -4800,7 +5880,6 @@ pub async fn run_queue_worker(state: Arc<AppState>, mut shutdown_rx: watch::Rece
         };
 
         let Some(item) = next_item else {
-            // Queue drained: close any open persistent session cleanly
             if let Some((_, mut stream)) = persistent_conn.take() {
                 let _ = write_session_end(&mut stream).await;
             }
@@ -4818,79 +5897,218 @@ pub async fn run_queue_worker(state: Arc<AppState>, mut shutdown_rx: watch::Rece
         };
         let target_addr = SocketAddr::new(ip, item.peer_port);
 
-        // Reuse open connection only if it targets the same peer
-        let mut stream = match persistent_conn.take() {
-            Some((addr, s)) if addr == target_addr => s,
-            Some((_, mut old_stream)) => {
-                let _ = write_session_end(&mut old_stream).await;
-                match connect_mode_b(target_addr).await {
-                    Ok(s) => s,
-                    Err(err) => {
-                        record_failed_queue_item(&state, &item, err).await;
-                        continue;
+        let _awake = KeepAwakeGuard::acquire();
+        let transfer_id = generate_id("tx");
+        let transfer = Arc::new(ActiveTransferState::new(
+            transfer_id.clone(),
+            TransferDirection::Send,
+            TransferPhase::Scanning,
+            item.peer_label.clone(),
+            item.folder_name.clone(),
+            item.total_bytes,
+            item.total_files,
+        ));
+        state.register_active_transfer(Arc::clone(&transfer)).await;
+
+        let resume_token = if item.resume_token.is_empty() {
+            generate_id("res")
+        } else {
+            item.resume_token.clone()
+        };
+
+        let started_retries_at = Instant::now();
+        let mut attempt = 0u32;
+        let mut cancel_rx = transfer.subscribe_cancel();
+
+        loop {
+            if *shutdown_rx.borrow() || transfer.is_cancelled() {
+                transfer.set_error("Transfer cancelled".to_string()).await;
+                break;
+            }
+
+            let mut stream = match persistent_conn.take() {
+                Some((addr, s)) if addr == target_addr => s,
+                Some((_, mut old_stream)) => {
+                    let _ = write_session_end(&mut old_stream).await;
+                    match connect_mode_b(target_addr).await {
+                        Ok(s) => s,
+                        Err(err) => {
+                            if !handle_reconnect_wait(
+                                &transfer,
+                                &err,
+                                attempt,
+                                started_retries_at,
+                                &mut cancel_rx,
+                                &mut shutdown_rx,
+                            )
+                            .await
+                            {
+                                break;
+                            }
+                            attempt += 1;
+                            continue;
+                        }
                     }
                 }
-            }
-            None => match connect_mode_b(target_addr).await {
-                Ok(s) => s,
-                Err(err) => {
-                    record_failed_queue_item(&state, &item, err).await;
-                    continue;
+                None => match connect_mode_b(target_addr).await {
+                    Ok(s) => s,
+                    Err(err) => {
+                        if !handle_reconnect_wait(
+                            &transfer,
+                            &err,
+                            attempt,
+                            started_retries_at,
+                            &mut cancel_rx,
+                            &mut shutdown_rx,
+                        )
+                        .await
+                        {
+                            break;
+                        }
+                        attempt += 1;
+                        continue;
+                    }
+                },
+            };
+
+            let effective_conflict = if attempt == 0 {
+                item.conflict_mode
+            } else {
+                ConflictMode::SkipIdentical
+            };
+
+            let res = send_one_folder_on_existing_state(
+                &state,
+                &transfer,
+                &mut stream,
+                Path::new(&item.folder_path),
+                &item.folder_name,
+                effective_conflict,
+                Some(resume_token.clone()),
+            )
+            .await;
+
+            match res {
+                Ok(result) if result.ok => {
+                    transfer.clear_error().await;
+                    transfer.set_phase(TransferPhase::Completed).await;
+                    persistent_conn = Some((target_addr, stream));
+                    break;
                 }
-            },
-        };
+                Ok(result) => {
+                    let _ = stream.shutdown().await;
+                    let msg = result
+                        .error
+                        .clone()
+                        .unwrap_or_else(|| "Peer reported transfer failure".to_string());
+                    if is_recoverable_network_error(&msg)
+                        && handle_reconnect_wait(
+                            &transfer,
+                            &msg,
+                            attempt,
+                            started_retries_at,
+                            &mut cancel_rx,
+                            &mut shutdown_rx,
+                        )
+                        .await
+                    {
+                        attempt += 1;
+                        continue;
+                    }
+                    transfer.set_error(msg).await;
+                    break;
+                }
+                Err(err) => {
+                    let _ = stream.shutdown().await;
+                    if err.contains("Declined") {
+                        transfer.set_phase(TransferPhase::Declined).await;
+                        break;
+                    }
+                    if is_recoverable_network_error(&err)
+                        && !transfer.is_cancelled()
+                        && handle_reconnect_wait(
+                            &transfer,
+                            &err,
+                            attempt,
+                            started_retries_at,
+                            &mut cancel_rx,
+                            &mut shutdown_rx,
+                        )
+                        .await
+                    {
+                        attempt += 1;
+                        continue;
+                    }
+                    transfer.set_error(err).await;
+                    break;
+                }
+            }
+        }
 
-        let precomputed = if item.total_files > 0 {
-            Some((item.folder_name.clone(), item.total_bytes, item.total_files))
-        } else {
-            None
-        };
+        state.finish_active_transfer(&transfer_id).await;
+    }
+}
 
-        let res = send_one_folder_on_stream(
-            &state,
-            &mut stream,
-            item.peer_label.clone(),
-            Path::new(&item.folder_path),
-            item.conflict_mode,
-            precomputed,
-        )
+async fn handle_reconnect_wait(
+    transfer: &Arc<ActiveTransferState>,
+    err: &str,
+    attempt: u32,
+    started_at: Instant,
+    cancel_rx: &mut watch::Receiver<bool>,
+    shutdown_rx: &mut watch::Receiver<bool>,
+) -> bool {
+    if transfer.is_cancelled() || *shutdown_rx.borrow() {
+        transfer.set_error("Transfer cancelled".to_string()).await;
+        return false;
+    }
+    if started_at.elapsed() >= Duration::from_secs(RECONNECT_MAX_DURATION_SECS) {
+        transfer
+            .set_error(format!("Connection lost (gave up after 10m): {err}"))
+            .await;
+        return false;
+    }
+
+    transfer
+        .set_reconnect_status(format!(
+            "Connection interrupted â€” retrying in {}s (attempt {})...",
+            RECONNECT_RETRY_INTERVAL_SECS,
+            attempt + 1
+        ))
         .await;
 
-        if res.is_ok() {
-            // Keep connection alive for the next folder in queue
-            persistent_conn = Some((target_addr, stream));
-        } else {
-            let _ = stream.shutdown().await;
+    tokio::select! {
+        _ = tokio::time::sleep(Duration::from_secs(RECONNECT_RETRY_INTERVAL_SECS)) => true,
+        _ = cancel_rx.changed() => {
+            transfer.set_error("Transfer cancelled".to_string()).await;
+            false
+        }
+        _ = shutdown_rx.changed() => {
+            transfer.set_error("Shutting down".to_string()).await;
+            false
         }
     }
 }
 
-async fn connect_mode_b(addr: SocketAddr) -> Result<TcpStream, String> {
-    let stream = tokio::time::timeout(Duration::from_secs(15), TcpStream::connect(addr))
+pub async fn connect_mode_b(addr: SocketAddr) -> Result<TcpStream, String> {
+    let stream = tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(addr))
         .await
-        .map_err(|_| format!("Timed out connecting to {addr}"))?
-        .map_err(|e| format!("Failed to connect to {addr}: {e}"))?;
-    let _ = stream.set_nodelay(true);
+        .map_err(|_| {
+            format!(
+                "Could not reach peer on port {} â€” click Fix Firewall on the receiving PC",
+                addr.port()
+            )
+        })?
+        .map_err(|e| {
+            format!(
+                "Could not reach peer on port {} â€” click Fix Firewall on the receiving PC ({e})",
+                addr.port()
+            )
+        })?;
+    configure_tcp_keepalive(&stream);
     Ok(stream)
 }
 
-async fn record_failed_queue_item(state: &Arc<AppState>, item: &QueuedFolderItem, err: String) {
-    let tid = generate_id("tx");
-    let t = Arc::new(ActiveTransferState::new(
-        tid.clone(),
-        TransferDirection::Send,
-        TransferPhase::Failed,
-        item.peer_label.clone(),
-        item.folder_name.clone(),
-        item.total_bytes,
-        item.total_files,
-    ));
-    t.set_error(err).await;
-    state.register_active_transfer(t).await;
-    state.finish_active_transfer(&tid).await;
-}
-
-/// Run Mode B TCP listener on `0.0.0.0:port` with `SO_REUSEADDR`.
+/// Run Mode B TCP listener on `0.0.0.0:port`.
 pub async fn run_mode_b_receiver(state: Arc<AppState>, mut shutdown_rx: watch::Receiver<bool>) {
     let bind_addr = SocketAddr::from(([0, 0, 0, 0], state.mode_b_port));
     let listener = match bind_reusable_tcp_listener(bind_addr) {
@@ -4928,7 +6146,7 @@ pub async fn handle_incoming_tcp_connection(
     remote_addr: SocketAddr,
     mut shutdown_rx: watch::Receiver<bool>,
 ) -> Result<TransferResult, String> {
-    let _ = stream.set_nodelay(true);
+    configure_tcp_keepalive(&stream);
     let mut session_accepted = false;
     let mut last_result: Option<TransferResult> = None;
 
@@ -4949,6 +6167,8 @@ pub async fn handle_incoming_tcp_connection(
             break;
         };
 
+        let _awake = KeepAwakeGuard::acquire();
+
         let transfer_id = if header.transfer_id.is_empty() {
             generate_id("rx")
         } else {
@@ -4967,7 +6187,16 @@ pub async fn handle_incoming_tcp_connection(
         ));
         state.register_active_transfer(Arc::clone(&transfer)).await;
 
-        let accepted = if session_accepted || state.auto_accept.load(Ordering::Relaxed) {
+        let token_preaccepted = if let Some(ref tok) = header.resume_token {
+            let now = now_unix_ms();
+            let mut tokens = state.accepted_resume_tokens.lock().await;
+            tokens.retain(|_, exp| *exp > now);
+            tokens.get(tok).map(|exp| *exp > now).unwrap_or(false)
+        } else {
+            false
+        };
+
+        let accepted = if session_accepted || token_preaccepted || state.auto_accept.load(Ordering::Relaxed) {
             true
         } else {
             let (tx, rx) = oneshot::channel();
@@ -5002,6 +6231,13 @@ pub async fn handle_incoming_tcp_connection(
                 pending.remove(&transfer_id);
             }
 
+            if decision_wait {
+                if let Some(ref tok) = header.resume_token {
+                    let mut tokens = state.accepted_resume_tokens.lock().await;
+                    tokens.insert(tok.clone(), now_unix_ms() + RESUME_TOKEN_TTL_MS);
+                }
+            }
+
             decision_wait
         };
 
@@ -5020,13 +6256,20 @@ pub async fn handle_incoming_tcp_connection(
         }
 
         session_accepted = true;
+        if let Some(ref tok) = header.resume_token {
+            let mut tokens = state.accepted_resume_tokens.lock().await;
+            tokens.insert(tok.clone(), now_unix_ms() + RESUME_TOKEN_TTL_MS);
+        }
 
-        if let Err(e) = write_json_frame(
+        let mut cancel_rx = transfer.subscribe_cancel();
+        if let Err(e) = write_json_frame_cancellable(
             &mut stream,
             &TransferDecision {
                 accepted: true,
                 reason: None,
             },
+            Some(&mut cancel_rx),
+            MAX_HEADER_BYTES,
         )
         .await
         {
@@ -5036,8 +6279,78 @@ pub async fn handle_incoming_tcp_connection(
             return Err(msg);
         }
 
-        transfer.set_phase(TransferPhase::Active).await;
         let dest_root = state.receive_dir.read().await.clone();
+        let mut manifest_skipped_files = 0u64;
+
+        if header.has_manifest && matches!(header.conflict_mode, ConflictMode::SkipIdentical) {
+            let manifest: Vec<ManifestFile> = match read_json_frame_cancellable(
+                &mut stream,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+                IDLE_IO_TIMEOUT_SECS,
+            )
+            .await
+            {
+                Ok(m) => m,
+                Err(e) => {
+                    let msg = format!("Failed reading resume manifest: {e}");
+                    transfer.set_error(msg.clone()).await;
+                    state.finish_active_transfer(&transfer_id).await;
+                    return Err(msg);
+                }
+            };
+
+            let dest_for_check = dest_root.clone();
+            let check_res = tokio::task::spawn_blocking(move || {
+                check_manifest_against_dest_sync(&dest_for_check, &manifest)
+            })
+            .await
+            .map_err(|e| format!("Manifest check panicked: {e}"))?
+            .map_err(|e| format!("Manifest path rejected: {e}"));
+
+            let resp = match check_res {
+                Ok(r) => r,
+                Err(msg) => {
+                    transfer.set_error(msg.clone()).await;
+                    let _ = write_json_frame(
+                        &mut stream,
+                        &TransferResult {
+                            ok: false,
+                            files_written: 0,
+                            files_skipped: 0,
+                            bytes_written: 0,
+                            error: Some(msg.clone()),
+                        },
+                    )
+                    .await;
+                    state.finish_active_transfer(&transfer_id).await;
+                    return Err(msg);
+                }
+            };
+
+            manifest_skipped_files = resp.already_present_files;
+            if resp.already_present_files > 0 || resp.already_present_bytes > 0 {
+                transfer
+                    .apply_resume_baseline(resp.already_present_files, resp.already_present_bytes)
+                    .await;
+            }
+
+            if let Err(e) = write_json_frame_cancellable(
+                &mut stream,
+                &resp,
+                Some(&mut cancel_rx),
+                MAX_MANIFEST_BYTES,
+            )
+            .await
+            {
+                let msg = format!("Failed sending resume manifest ACK: {e}");
+                transfer.set_error(msg.clone()).await;
+                state.finish_active_transfer(&transfer_id).await;
+                return Err(msg);
+            }
+        }
+
+        transfer.set_phase(TransferPhase::Active).await;
 
         let (mut duplex_tx, duplex_rx) = tokio::io::duplex(DUPLEX_BUFFER_SIZE);
         let transfer_clone = Arc::clone(&transfer);
@@ -5065,7 +6378,7 @@ pub async fn handle_incoming_tcp_connection(
                 TransferResult {
                     ok: true,
                     files_written: stats.files_written,
-                    files_skipped: stats.files_skipped,
+                    files_skipped: stats.files_skipped + manifest_skipped_files,
                     bytes_written: stats.bytes_written,
                     error: None,
                 }
@@ -5076,7 +6389,7 @@ pub async fn handle_incoming_tcp_connection(
                 TransferResult {
                     ok: false,
                     files_written: 0,
-                    files_skipped: 0,
+                    files_skipped: manifest_skipped_files,
                     bytes_written: 0,
                     error: Some(msg),
                 }
@@ -5087,7 +6400,7 @@ pub async fn handle_incoming_tcp_connection(
                 TransferResult {
                     ok: false,
                     files_written: stats.files_written,
-                    files_skipped: stats.files_skipped,
+                    files_skipped: stats.files_skipped + manifest_skipped_files,
                     bytes_written: stats.bytes_written,
                     error: Some(msg),
                 }
@@ -5112,14 +6425,16 @@ pub async fn handle_incoming_tcp_connection(
 
 === C:\Dev\Rust File Transfer shi\src\web.rs ===
 use crate::network::{refresh_network_status, trigger_windows_autofix};
+use crate::power::{check_lid_close_sleeps_on_ac, set_ac_lid_do_nothing, KeepAwakeGuard};
 use crate::protocol::{
-    ActiveTransferState, AppState, ConflictMode, NetworkInterfaceInfo, PeerInfo, QueuedFolderItem,
-    SharedFolder, TransferDecision, TransferDirection, TransferHeader, TransferPhase,
-    TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE, generate_id, now_unix_ms,
+    ActiveTransferState, AppState, ConflictMode, NetworkInterfaceInfo, PeerInfo,
+    PendingIncomingInfo, QueuedFolderItem, SharedFolder, TransferDecision, TransferDirection,
+    TransferHeader, TransferPhase, TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE,
+    generate_id, now_unix_ms,
 };
 use crate::transfer::{
-    bind_reusable_tcp_listener, read_json_frame, sanitize_relative_path, scan_folder_sync,
-    send_folder_to_peer, to_windows_long_path, write_chunked_tar_from_duplex,
+    bind_reusable_tcp_listener, configure_tcp_keepalive, read_json_frame, sanitize_relative_path,
+    scan_folder_sync, send_folder_to_peer, to_windows_long_path, write_chunked_tar_from_duplex,
     write_folder_tar_sync, write_json_frame, write_session_end,
 };
 use axum::body::{Body, Bytes};
@@ -5163,13 +6478,37 @@ struct WebServerCtx {
     is_remote_client: bool,
 }
 
-struct MpscStream<T>(mpsc::Receiver<T>);
+struct MpscStream<T> {
+    rx: mpsc::Receiver<T>,
+    _guard: Option<SseClientGuard>,
+}
 
 impl<T> Stream for MpscStream<T> {
     type Item = T;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        self.0.poll_recv(cx)
+        self.rx.poll_recv(cx)
+    }
+}
+
+struct SseClientGuard(Arc<AppState>);
+
+impl Drop for SseClientGuard {
+    fn drop(&mut self) {
+        let prev = self.0.sse_clients.fetch_sub(1, Ordering::SeqCst);
+        if prev == 1 && self.0.ever_had_ui_client.load(Ordering::SeqCst) {
+            let st = Arc::clone(&self.0);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                if st.sse_clients.load(Ordering::SeqCst) == 0
+                    && st.active_transfers.read().await.is_empty()
+                    && st.send_queue.lock().await.is_empty()
+                    && st.pending_incoming.lock().await.is_empty()
+                {
+                    let _ = st.shutdown_tx.send(true);
+                }
+            });
+        }
     }
 }
 
@@ -5192,14 +6531,17 @@ pub fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/", get(serve_index))
         .route("/api/info", get(get_info))
         .route("/api/state", get(get_state))
+        .route("/api/incoming", get(get_incoming))
         .route("/api/events", get(sse_events))
         .route("/api/interfaces", get(get_interfaces))
         .route("/api/interfaces/select", post(post_select_interface))
         .route("/api/network/refresh", post(post_network_refresh))
         .route("/api/network/autofix", post(post_network_autofix))
         .route("/api/network/bind-mode-a", post(post_bind_mode_a))
+        .route("/api/power/lid-do-nothing", post(post_lid_do_nothing))
         .route("/api/settings", post(post_settings))
         .route("/api/pick-folder", post(post_pick_folder))
+        .route("/api/pick-folders", post(post_pick_folders))
         .route("/api/open-folder", post(post_open_folder))
         .route("/api/fs/list", get(get_fs_list))
         .route("/api/shares", get(get_shares).post(post_add_share))
@@ -5369,6 +6711,13 @@ async fn get_state(State(ctx): State<WebServerCtx>) -> Json<crate::protocol::Tel
     Json(ctx.state.telemetry_snapshot().await)
 }
 
+async fn get_incoming(State(ctx): State<WebServerCtx>) -> Json<Vec<PendingIncomingInfo>> {
+    let guard = ctx.state.pending_incoming.lock().await;
+    let mut list: Vec<PendingIncomingInfo> = guard.values().map(|e| e.info.clone()).collect();
+    list.sort_by_key(|p| p.received_at_unix_ms);
+    Json(list)
+}
+
 #[derive(Serialize)]
 struct InterfacesResponse {
     selected_ip: Option<String>,
@@ -5410,6 +6759,9 @@ async fn sse_events(
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let (tx, rx) = mpsc::channel::<Result<Event, Infallible>>(4);
     let state = Arc::clone(&ctx.state);
+    state.ever_had_ui_client.store(true, Ordering::SeqCst);
+    state.sse_clients.fetch_add(1, Ordering::SeqCst);
+    let guard = SseClientGuard(Arc::clone(&state));
     let mut shutdown_rx = state.shutdown_tx.subscribe();
 
     tokio::spawn(async move {
@@ -5435,7 +6787,11 @@ async fn sse_events(
         }
     });
 
-    Sse::new(MpscStream(rx)).keep_alive(KeepAlive::default())
+    Sse::new(MpscStream {
+        rx,
+        _guard: Some(guard),
+    })
+    .keep_alive(KeepAlive::default())
 }
 
 async fn post_network_refresh(
@@ -5448,6 +6804,21 @@ async fn post_network_autofix(State(ctx): State<WebServerCtx>) -> Response {
     match trigger_windows_autofix(&ctx.state).await {
         Ok(status) => Json(status).into_response(),
         Err(err) => api_error(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn post_lid_do_nothing(State(ctx): State<WebServerCtx>) -> Response {
+    let res = tokio::task::spawn_blocking(set_ac_lid_do_nothing).await;
+    match res {
+        Ok(Ok(())) => {
+            let sleeps = tokio::task::spawn_blocking(check_lid_close_sleeps_on_ac)
+                .await
+                .unwrap_or(false);
+            ctx.state.lid_close_sleeps.store(sleeps, Ordering::Relaxed);
+            Json(serde_json::json!({ "ok": true, "lid_close_sleeps": sleeps })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
 
@@ -5511,83 +6882,68 @@ struct PickFolderResponse {
     path: Option<String>,
 }
 
-async fn post_pick_folder(Query(q): Query<PickFolderQuery>) -> Response {
-    let title = q
-        .title
-        .unwrap_or_else(|| "Select Folder".to_string())
-        .replace('\'', "''");
+#[derive(Serialize)]
+struct PickFoldersResponse {
+    cancelled: bool,
+    paths: Vec<String>,
+}
 
-    let res = tokio::task::spawn_blocking(move || pick_folder_windows_sync(&title)).await;
+async fn post_pick_folder(Query(q): Query<PickFolderQuery>) -> Response {
+    let title = q.title.unwrap_or_else(|| "Select Folder".to_string());
+
+    let res = tokio::task::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_title(&title)
+            .pick_folder()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await;
+
     match res {
-        Ok(Ok(Some(path))) => Json(PickFolderResponse {
+        Ok(Some(path)) => Json(PickFolderResponse {
             cancelled: false,
             path: Some(path),
         })
         .into_response(),
-        Ok(Ok(None)) => Json(PickFolderResponse {
+        Ok(None) => Json(PickFolderResponse {
             cancelled: true,
             path: None,
         })
         .into_response(),
-        Ok(Err(e)) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e),
         Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
 
-#[cfg(windows)]
-fn pick_folder_windows_sync(title: &str) -> Result<Option<String>, String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+async fn post_pick_folders(Query(q): Query<PickFolderQuery>) -> Response {
+    let title = q
+        .title
+        .unwrap_or_else(|| "Select Folders to Send".to_string());
 
-    let script = format!(
-        r#"Add-Type -AssemblyName System.Windows.Forms
-$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-$dlg.Description = '{title}'
-$dlg.UseDescriptionForTitle = $true
-$dlg.ShowNewFolderButton = $true
-$owner = New-Object System.Windows.Forms.Form -Property @{{TopMost = $true}}
-$res = $dlg.ShowDialog($owner)
-$owner.Dispose()
-if ($res -eq [System.Windows.Forms.DialogResult]::OK) {{
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    Write-Output $dlg.SelectedPath
-}}"#
-    );
+    let res = tokio::task::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_title(&title)
+            .pick_folders()
+            .map(|list| {
+                list.into_iter()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+            })
+    })
+    .await;
 
-    let output = std::process::Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-STA",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &script,
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(|e| format!("Failed to open Windows folder picker: {e}"))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(if stderr.is_empty() {
-            "Folder picker failed".to_string()
-        } else {
-            stderr
-        });
+    match res {
+        Ok(Some(paths)) if !paths.is_empty() => Json(PickFoldersResponse {
+            cancelled: false,
+            paths,
+        })
+        .into_response(),
+        Ok(_) => Json(PickFoldersResponse {
+            cancelled: true,
+            paths: Vec::new(),
+        })
+        .into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
-
-    let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if chosen.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(chosen))
-    }
-}
-
-#[cfg(not(windows))]
-fn pick_folder_windows_sync(_title: &str) -> Result<Option<String>, String> {
-    Err("Native Windows folder picker is only available on Windows".to_string())
 }
 
 #[derive(Deserialize)]
@@ -5938,6 +7294,7 @@ async fn post_queue_add(
             total_files: stats.as_ref().map(|s| s.total_files).unwrap_or(0),
             total_bytes: stats.as_ref().map(|s| s.total_bytes).unwrap_or(0),
             conflict_mode,
+            resume_token: generate_id("res"),
             added_at_unix_ms: now_unix_ms(),
         });
     }
@@ -6112,12 +7469,29 @@ async fn post_drop_upload(
         .unwrap_or_else(|| "Dropped Files".to_string());
     let conflict_mode = q.conflict_mode.unwrap_or_default();
 
-    let mut stream = match tokio::time::timeout(Duration::from_secs(15), TcpStream::connect(peer_addr)).await {
+    let mut stream = match tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(peer_addr)).await {
         Ok(Ok(s)) => s,
-        Ok(Err(e)) => return api_error(StatusCode::BAD_GATEWAY, format!("Connect failed: {e}")),
-        Err(_) => return api_error(StatusCode::GATEWAY_TIMEOUT, "Timed out connecting to peer"),
+        Ok(Err(e)) => {
+            return api_error(
+                StatusCode::BAD_GATEWAY,
+                format!(
+                    "Could not reach peer on port {} â€” click Fix Firewall on the receiving PC ({e})",
+                    peer_addr.port()
+                ),
+            )
+        }
+        Err(_) => {
+            return api_error(
+                StatusCode::GATEWAY_TIMEOUT,
+                format!(
+                    "Could not reach peer on port {} â€” click Fix Firewall on the receiving PC",
+                    peer_addr.port()
+                ),
+            )
+        }
     };
-    let _ = stream.set_nodelay(true);
+    let _awake = KeepAwakeGuard::acquire();
+    configure_tcp_keepalive(&stream);
 
     let transfer_id = generate_id("drop");
     let transfer = Arc::new(ActiveTransferState::new(
@@ -6140,6 +7514,8 @@ async fn post_drop_upload(
         total_bytes: q.total_bytes.unwrap_or(0),
         total_files: q.total_files.unwrap_or(0),
         conflict_mode,
+        resume_token: None,
+        has_manifest: false,
     };
 
     if let Err(e) = write_json_frame(&mut stream, &header).await {
@@ -6612,6 +7988,7 @@ async fn get_mode_a_download(
     let tid_finish = transfer_id.clone();
     let transfer_finish = Arc::clone(&transfer);
     tokio::spawn(async move {
+        let _awake = KeepAwakeGuard::acquire();
         match tar_handle.await {
             Ok(Ok(())) => {
                 transfer_finish.set_phase(TransferPhase::Completed).await;
@@ -6685,6 +8062,7 @@ async fn post_mode_a_upload(
     Query(q): Query<ModeAUploadQuery>,
     mut multipart: Multipart,
 ) -> Response {
+    let _awake = KeepAwakeGuard::acquire();
     let dest_root = ctx.state.receive_dir.read().await.clone();
     if let Err(e) = tokio::fs::create_dir_all(to_windows_long_path(&dest_root)).await {
         return api_error(

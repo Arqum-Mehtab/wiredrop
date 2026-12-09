@@ -8,13 +8,13 @@ use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter as AsyncBufWriter};
 use tokio::net::{TcpListener, TcpStream};
 use wiredrop::protocol::{
-    AppState, ConflictMode, QueuedFolderItem, SharedFolder, TransferDecision, TransferHeader,
-    TransferResult,
+    ActiveTransferState, AppState, ConflictMode, QueuedFolderItem, SharedFolder, TransferDecision,
+    TransferDirection, TransferHeader, TransferPhase, TransferResult,
 };
 use wiredrop::transfer::{
     extract_tar_stream_sync, handle_incoming_tcp_connection, read_json_frame, run_queue_worker,
-    sanitize_relative_path, scan_folder_sync, send_folder_to_peer, write_folder_tar_sync,
-    write_json_frame,
+    sanitize_relative_path, scan_folder_sync, send_folder_to_peer,
+    send_one_folder_on_existing_state, write_folder_tar_sync, write_json_frame,
 };
 use wiredrop::web::build_mode_a_router;
 
@@ -766,5 +766,84 @@ fn mode_b_atomic_part_preserves_valid_file_on_interrupted_write() {
         fs::read(&final_file).unwrap(),
         valid_existing,
         "Interrupted extraction must never overwrite existing valid target"
+    );
+}
+
+#[tokio::test]
+async fn mode_b_cancel_against_stalled_peer_exits_without_duplex_deadlock() {
+    let tmp = TempDir::new().unwrap();
+    let src_dir = tmp.path().join("stalled_src");
+    fs::create_dir_all(&src_dir).unwrap();
+
+    // 16 MB payload (> 2 MB duplex + socket buffer) ensures tar_handle fills duplex_tx
+    let big_payload = vec![0x5Au8; 16 * 1024 * 1024];
+    fs::write(src_dir.join("big_stalled.bin"), &big_payload).unwrap();
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    // Stalled peer: accepts handshake, then stops reading forever while keeping socket open
+    let _stalled_peer = tokio::spawn(async move {
+        let (mut sock, _) = listener.accept().await.unwrap();
+        let _hdr: TransferHeader = read_json_frame(&mut sock).await.unwrap();
+        write_json_frame(
+            &mut sock,
+            &TransferDecision {
+                accepted: true,
+                reason: None,
+            },
+        )
+        .await
+        .unwrap();
+        std::future::pending::<()>().await;
+    });
+
+    let send_state = AppState::new(tmp.path().join("unused"));
+    let transfer = Arc::new(ActiveTransferState::new(
+        "cancel-deadlock-test".to_string(),
+        TransferDirection::Send,
+        TransferPhase::Scanning,
+        "StalledPeer".to_string(),
+        "stalled_src".to_string(),
+        big_payload.len() as u64,
+        1,
+    ));
+
+    let mut sender_stream = TcpStream::connect(addr).await.unwrap();
+    let t_clone = Arc::clone(&transfer);
+    let send_handle = tokio::spawn(async move {
+        send_one_folder_on_existing_state(
+            &send_state,
+            &t_clone,
+            &mut sender_stream,
+            &src_dir,
+            "stalled_src",
+            ConflictMode::Overwrite,
+            None,
+        )
+        .await
+    });
+
+    // Wait until transfer reaches Active phase and saturates duplex + socket buffers
+    for _ in 0..50 {
+        let snap = transfer.snapshot().await;
+        if matches!(snap.phase, TransferPhase::Active) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+
+    transfer.cancel();
+
+    let res = tokio::time::timeout(std::time::Duration::from_secs(2), send_handle)
+        .await
+        .expect("send_one_folder_on_existing_state must exit within 2s after cancel")
+        .expect("Sender task should not panic");
+
+    let err = res.expect_err("Cancelled transfer must return Err");
+    assert!(
+        err.to_lowercase().contains("cancel"),
+        "Expected cancel error, got: {err}"
     );
 }

@@ -136,10 +136,28 @@ fn launch_app_window(url: &str) {
 struct InstanceLock {
     pid: u32,
     port: u16,
+    #[serde(default)]
+    exe_path: String,
+    #[serde(default)]
+    exe_modified_unix_secs: u64,
 }
 
 fn instance_lock_path() -> PathBuf {
     std::env::temp_dir().join("wiredrop-instance.json")
+}
+
+fn current_exe_fingerprint() -> (String, u64) {
+    let Ok(exe) = std::env::current_exe() else {
+        return (String::new(), 0);
+    };
+    let path_str = exe.to_string_lossy().into_owned();
+    let mtime = std::fs::metadata(&exe)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    (path_str, mtime)
 }
 
 async fn probe_existing_instance(port: u16) -> bool {
@@ -164,10 +182,30 @@ async fn probe_existing_instance(port: u16) -> bool {
         .unwrap_or(false)
 }
 
+async fn request_existing_shutdown(port: u16) {
+    if port == 0 {
+        return;
+    }
+    let fut = async {
+        if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)).await {
+            let _ = stream
+                .write_all(
+                    b"POST /api/shutdown HTTP/1.0\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\n\r\n",
+                )
+                .await;
+            let _ = stream.flush().await;
+        }
+    };
+    let _ = tokio::time::timeout(Duration::from_millis(400), fut).await;
+}
+
 fn write_instance_lock(port: u16) {
+    let (exe_path, exe_modified_unix_secs) = current_exe_fingerprint();
     let lock = InstanceLock {
         pid: std::process::id(),
         port,
+        exe_path,
+        exe_modified_unix_secs,
     };
     if let Ok(json) = serde_json::to_string(&lock) {
         let _ = std::fs::write(instance_lock_path(), json);
@@ -195,16 +233,37 @@ async fn main() {
         }
     };
 
-    // Single-instance handoff: check %TEMP%\wiredrop-instance.json
+    // Upgrade-aware single-instance handoff via %TEMP%\wiredrop-instance.json
     if let Ok(raw) = std::fs::read_to_string(instance_lock_path()) {
         if let Ok(lock) = serde_json::from_str::<InstanceLock>(&raw) {
             if probe_existing_instance(lock.port).await {
-                let existing_url = format!("http://127.0.0.1:{}", lock.port);
-                println!("WireDrop is already running at {existing_url}");
-                if !opts.no_browser {
-                    launch_app_window(&existing_url);
+                let (cur_path, cur_mtime) = current_exe_fingerprint();
+                let same_binary = !cur_path.is_empty()
+                    && cur_mtime > 0
+                    && lock.exe_path.eq_ignore_ascii_case(&cur_path)
+                    && lock.exe_modified_unix_secs == cur_mtime;
+
+                if same_binary {
+                    let existing_url = format!("http://127.0.0.1:{}", lock.port);
+                    println!("WireDrop is already running at {existing_url}");
+                    if !opts.no_browser {
+                        launch_app_window(&existing_url);
+                    }
+                    return;
                 }
-                return;
+
+                println!(
+                    "Replacing older WireDrop instance (PID {}) on port {}...",
+                    lock.pid, lock.port
+                );
+                request_existing_shutdown(lock.port).await;
+                let deadline = tokio::time::Instant::now() + Duration::from_millis(1500);
+                while tokio::time::Instant::now() < deadline {
+                    if !probe_existing_instance(lock.port).await {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
             }
         }
     }

@@ -218,10 +218,12 @@ fn path_to_tar_slash_string(path: &Path) -> String {
 }
 
 /// Walk `source_root` and produce the exact file manifest (`rel_path` + `size`) used for
-/// skip-before-send resume.
+/// skip-before-send resume. Checks `transfer.is_cancelled()` during traversal so large scans
+/// abort immediately on cancel.
 pub fn collect_manifest_sync(
     source_root: &Path,
     archive_root_name: &str,
+    transfer: Option<&ActiveTransferState>,
 ) -> io::Result<(Vec<ManifestFile>, u64)> {
     let clean_root_name = sanitize_relative_path(archive_root_name)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
@@ -254,8 +256,24 @@ pub fn collect_manifest_sync(
 
     let mut stack = vec![(long_source, clean_root_name)];
     while let Some((dir_fs, dir_rel)) = stack.pop() {
+        if let Some(t) = transfer {
+            if t.is_cancelled() {
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "Transfer cancelled",
+                ));
+            }
+        }
         let mut children: Vec<(PathBuf, PathBuf, fs::Metadata)> = Vec::new();
         for entry_res in fs::read_dir(&dir_fs)? {
+            if let Some(t) = transfer {
+                if t.is_cancelled() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::Interrupted,
+                        "Transfer cancelled",
+                    ));
+                }
+            }
             let entry = entry_res?;
             let child_fs = to_windows_long_path(&entry.path());
             let md = fs::symlink_metadata(&child_fs)?;
@@ -1047,7 +1065,7 @@ pub async fn send_one_folder_on_stream(
     res
 }
 
-async fn send_one_folder_on_existing_state(
+pub async fn send_one_folder_on_existing_state(
     state: &Arc<AppState>,
     transfer: &Arc<ActiveTransferState>,
     stream: &mut TcpStream,
@@ -1066,11 +1084,12 @@ async fn send_one_folder_on_existing_state(
 
     let scan_path = folder_path.to_path_buf();
     let name_for_scan = folder_name.to_string();
+    let scan_transfer = Arc::clone(transfer);
 
     let (manifest_opt, total_files, total_bytes) =
         if matches!(conflict_mode, ConflictMode::SkipIdentical) {
             let (files, bytes) = tokio::task::spawn_blocking(move || {
-                collect_manifest_sync(&scan_path, &name_for_scan)
+                collect_manifest_sync(&scan_path, &name_for_scan, Some(&scan_transfer))
             })
             .await
             .map_err(|e| format!("Scan task failed: {e}"))?
@@ -1180,6 +1199,7 @@ async fn send_one_folder_on_existing_state(
     let write_res =
         write_chunked_tar_from_duplex(&mut duplex_rx, &mut async_writer, Some(transfer)).await;
     let stream_ref = async_writer.into_inner();
+    drop(duplex_rx);
 
     let tar_res = tar_handle
         .await
@@ -1552,8 +1572,11 @@ pub async fn handle_incoming_tcp_connection(
             false
         };
 
+        let mut accept_cancel_rx = transfer.subscribe_cancel();
         let accepted = if session_accepted || token_preaccepted || state.auto_accept.load(Ordering::Relaxed) {
             true
+        } else if *accept_cancel_rx.borrow() {
+            false
         } else {
             let (tx, rx) = oneshot::channel();
             {
@@ -1578,6 +1601,7 @@ pub async fn handle_incoming_tcp_connection(
 
             let decision_wait = tokio::select! {
                 _ = shutdown_rx.changed() => false,
+                _ = accept_cancel_rx.changed() => false,
                 _ = tokio::time::sleep(Duration::from_secs(300)) => false,
                 ans = rx => ans.unwrap_or(false),
             };
@@ -1598,17 +1622,26 @@ pub async fn handle_incoming_tcp_connection(
         };
 
         if !accepted {
+            let reason = if transfer.is_cancelled() {
+                "Transfer cancelled"
+            } else {
+                "Transfer declined by receiver"
+            };
             let _ = write_json_frame(
                 &mut stream,
                 &TransferDecision {
                     accepted: false,
-                    reason: Some("Transfer declined by receiver".to_string()),
+                    reason: Some(reason.to_string()),
                 },
             )
             .await;
-            transfer.set_phase(TransferPhase::Declined).await;
+            if transfer.is_cancelled() {
+                transfer.set_error(reason.to_string()).await;
+            } else {
+                transfer.set_phase(TransferPhase::Declined).await;
+            }
             state.finish_active_transfer(&transfer_id).await;
-            return Err("Transfer declined by receiver".to_string());
+            return Err(reason.to_string());
         }
 
         session_accepted = true;
