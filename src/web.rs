@@ -1,14 +1,19 @@
-use crate::network::{refresh_network_status, trigger_windows_autofix};
+use crate::network::{
+    is_apipa_ipv4, probe_peer_reachability, refresh_network_status, resolve_peer_address_input,
+    trigger_windows_autofix,
+};
 use crate::power::{check_lid_close_sleeps_on_ac, set_ac_lid_do_nothing, KeepAwakeGuard};
 use crate::protocol::{
-    ActiveTransferState, AppState, ConflictMode, NetworkInterfaceInfo, PeerInfo,
-    PendingIncomingInfo, QueuedFolderItem, SharedFolder, TransferDecision, TransferDirection,
+    ActiveTransferState, AppState, AutoAcceptMode, ConflictMode, FavoritePeer, IncomingDecision,
+    ManifestFile, NetworkInterfaceInfo, PayloadKind, PeerInfo, PendingIncomingInfo,
+    QueuedFolderItem, ReceivedClip, SharedFolder, TransferDecision, TransferDirection,
     TransferHeader, TransferPhase, TransferResult, DUPLEX_BUFFER_SIZE, IO_BUFFER_SIZE,
     generate_id, now_unix_ms,
 };
 use crate::transfer::{
-    bind_reusable_tcp_listener, configure_tcp_keepalive, read_json_frame, sanitize_relative_path,
-    scan_folder_sync, send_folder_to_peer, to_windows_long_path, write_chunked_tar_from_duplex,
+    bind_reusable_tcp_listener, configure_tcp_keepalive, part_path_for, preflight_folder_with_peer,
+    read_json_frame, sanitize_relative_path, scan_folder_sync, send_folder_to_peer,
+    send_text_to_peer, to_windows_long_path, write_chunked_tar_from_duplex_throttled,
     write_folder_tar_sync, write_json_frame, write_session_end,
 };
 use axum::body::{Body, Bytes};
@@ -39,6 +44,9 @@ use tokio_util::io::{ReaderStream, SyncIoBridge};
 use tower_http::cors::CorsLayer;
 
 const INDEX_HTML: &str = include_str!("ui/index.html");
+const FIGTREE_WOFF2: &[u8] = include_bytes!("ui/fonts/figtree-latin-wght-normal.woff2");
+const JETBRAINS_MONO_WOFF2: &[u8] =
+    include_bytes!("ui/fonts/jetbrains-mono-latin-wght-normal.woff2");
 
 const RFC5987_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
@@ -95,6 +103,61 @@ fn api_error(status: StatusCode, msg: impl Into<String>) -> Response {
     (status, Json(ErrorResponse { error: msg.into() })).into_response()
 }
 
+fn extract_wd_session_cookie(headers: &HeaderMap) -> Option<String> {
+    let raw = headers.get(header::COOKIE)?.to_str().ok()?;
+    for part in raw.split(';') {
+        let trimmed = part.trim();
+        if let Some(tok) = trimmed.strip_prefix("wd_session=") {
+            if !tok.is_empty() {
+                return Some(tok.to_string());
+            }
+        }
+    }
+    None
+}
+
+async fn is_mode_a_authenticated(state: &AppState, headers: &HeaderMap) -> bool {
+    let has_pin = state.pin_hash.read().await.is_some();
+    if !has_pin {
+        return true;
+    }
+    let Some(tok) = extract_wd_session_cookie(headers) else {
+        return false;
+    };
+    let sessions = state.mode_a_sessions.read().await;
+    sessions.contains(&tok)
+}
+
+async fn require_mode_a_auth(ctx: &WebServerCtx, headers: &HeaderMap) -> Result<(), Response> {
+    if is_mode_a_authenticated(&ctx.state, headers).await {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({
+                "error": "PIN authentication required",
+                "pin_required": true
+            })),
+        )
+            .into_response())
+    }
+}
+
+async fn promote_part_file_async(long_part: &Path, long_target: &Path) -> io::Result<()> {
+    if let Ok(existing) = tokio::fs::metadata(long_target).await {
+        let mut perms = existing.permissions();
+        if perms.readonly() {
+            perms.set_readonly(false);
+            let _ = tokio::fs::set_permissions(long_target, perms).await;
+        }
+    }
+    if tokio::fs::rename(long_part, long_target).await.is_err() {
+        let _ = tokio::fs::remove_file(long_target).await;
+        tokio::fs::rename(long_part, long_target).await?;
+    }
+    Ok(())
+}
+
 pub fn build_local_router(state: Arc<AppState>) -> Router {
     let ctx = WebServerCtx {
         state,
@@ -103,6 +166,8 @@ pub fn build_local_router(state: Arc<AppState>) -> Router {
 
     Router::new()
         .route("/", get(serve_index))
+        .route("/assets/figtree.woff2", get(serve_figtree_font))
+        .route("/assets/jetbrains-mono.woff2", get(serve_jetbrains_mono_font))
         .route("/api/info", get(get_info))
         .route("/api/state", get(get_state))
         .route("/api/incoming", get(get_incoming))
@@ -116,24 +181,45 @@ pub fn build_local_router(state: Arc<AppState>) -> Router {
         .route("/api/settings", post(post_settings))
         .route("/api/pick-folder", post(post_pick_folder))
         .route("/api/pick-folders", post(post_pick_folders))
+        .route("/api/pick-files", post(post_pick_files))
         .route("/api/open-folder", post(post_open_folder))
         .route("/api/fs/list", get(get_fs_list))
         .route("/api/shares", get(get_shares).post(post_add_share))
         .route("/api/shares/{id}", delete(delete_share))
         .route("/api/peers/manual", post(post_manual_peer))
+        .route("/api/peers/probe", post(post_probe_peer))
         .route("/api/peers/{id}", delete(delete_peer))
+        .route("/api/favorites/toggle", post(post_toggle_favorite))
         .route("/api/queue", get(get_queue))
         .route("/api/queue/add", post(post_queue_add))
         .route("/api/queue/{id}", delete(delete_queue_item))
         .route("/api/queue/{id}/move", post(post_queue_move))
         .route("/api/transfer/send", post(post_send_transfer))
+        .route("/api/transfer/send-text", post(post_send_text))
+        .route("/api/transfer/preflight", post(post_transfer_preflight))
+        .route("/api/transfer/retry", post(post_transfer_retry))
+        .route("/api/transfer/pause", post(post_transfer_pause))
+        .route("/api/transfer/resume", post(post_transfer_resume))
         .route(
             "/api/transfer/drop-upload",
             post(post_drop_upload).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/transfer/cancel", post(post_cancel_transfer))
         .route("/api/transfer/respond", post(post_respond_transfer))
+        .route("/api/clips/{id}", delete(delete_clip))
+        .route("/api/clips/clear", post(post_clear_clips))
+        .route("/api/ui/stage-paths", post(post_stage_paths))
+        .route("/api/ui/clear-staged", post(post_clear_staged))
+        .route(
+            "/api/shell/context-menu",
+            get(get_shell_context_menu).post(post_shell_context_menu),
+        )
+        .route("/api/storage/cleanup-parts", post(post_cleanup_parts))
+        .route("/api/diagnostics", get(get_diagnostics))
         .route("/api/shutdown", post(post_shutdown))
+        .route("/api/mode-a/auth", post(post_mode_a_auth))
+        .route("/api/mode-a/qr.svg", get(get_mode_a_qr_svg))
+        .route("/api/mode-a/text", post(post_mode_a_text))
         .route("/api/mode-a/shares", get(get_mode_a_shares))
         .route("/api/mode-a/browse", get(get_mode_a_browse))
         .route("/api/mode-a/download", get(get_mode_a_download))
@@ -153,7 +239,12 @@ pub fn build_mode_a_router(state: Arc<AppState>) -> Router {
 
     Router::new()
         .route("/", get(serve_index))
+        .route("/assets/figtree.woff2", get(serve_figtree_font))
+        .route("/assets/jetbrains-mono.woff2", get(serve_jetbrains_mono_font))
         .route("/api/info", get(get_info))
+        .route("/api/mode-a/auth", post(post_mode_a_auth))
+        .route("/api/mode-a/qr.svg", get(get_mode_a_qr_svg))
+        .route("/api/mode-a/text", post(post_mode_a_text))
         .route("/api/mode-a/shares", get(get_mode_a_shares))
         .route("/api/mode-a/browse", get(get_mode_a_browse))
         .route("/api/mode-a/download", get(get_mode_a_download))
@@ -252,6 +343,30 @@ async fn serve_index() -> Html<&'static str> {
     Html(INDEX_HTML)
 }
 
+async fn serve_figtree_font() -> Response {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "font/woff2"),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        ],
+        FIGTREE_WOFF2,
+    )
+        .into_response()
+}
+
+async fn serve_jetbrains_mono_font() -> Response {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "font/woff2"),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        ],
+        JETBRAINS_MONO_WOFF2,
+    )
+        .into_response()
+}
+
 #[derive(Serialize)]
 struct InfoResponse {
     is_remote_client: bool,
@@ -261,14 +376,23 @@ struct InfoResponse {
     mode_a_port: u16,
     mode_b_port: u16,
     receive_folder_name: String,
+    pin_enabled: bool,
+    authenticated: bool,
+    short_code: Option<String>,
 }
 
-async fn get_info(State(ctx): State<WebServerCtx>) -> Json<InfoResponse> {
+async fn get_info(
+    State(ctx): State<WebServerCtx>,
+    headers: HeaderMap,
+) -> Json<InfoResponse> {
     let receive_dir = ctx.state.receive_dir.read().await.clone();
     let receive_folder_name = receive_dir
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "WireDrop".to_string());
+    let pin_enabled = ctx.state.pin_hash.read().await.is_some();
+    let authenticated = is_mode_a_authenticated(&ctx.state, &headers).await;
+    let short_code = ctx.state.network_status.read().await.short_code.clone();
 
     Json(InfoResponse {
         is_remote_client: ctx.is_remote_client,
@@ -278,6 +402,9 @@ async fn get_info(State(ctx): State<WebServerCtx>) -> Json<InfoResponse> {
         mode_a_port: ctx.state.mode_a_port,
         mode_b_port: ctx.state.mode_b_port,
         receive_folder_name,
+        pin_enabled,
+        authenticated,
+        short_code,
     })
 }
 
@@ -325,7 +452,10 @@ async fn post_select_interface(
         let mut guard = ctx.state.preferred_interface_ip.write().await;
         *guard = cleaned;
     }
-    Json(refresh_network_status(&ctx.state, true).await)
+    crate::storage::save_config(&ctx.state).await;
+    let status = refresh_network_status(&ctx.state, true).await;
+    ctx.state.notify_ui();
+    Json(status)
 }
 
 async fn sse_events(
@@ -339,24 +469,26 @@ async fn sse_events(
     let mut shutdown_rx = state.shutdown_tx.subscribe();
 
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(250));
-        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-
         loop {
+            let snap = state.telemetry_snapshot().await;
+            let active = !snap.active_transfers.is_empty()
+                || !snap.pending_incoming.is_empty()
+                || !snap.queue.is_empty();
+            if let Ok(json) = serde_json::to_string(&snap) {
+                if tx.send(Ok(Event::default().data(json))).await.is_err() {
+                    break;
+                }
+            }
+
+            let wait_ms = if active { 250 } else { 1500 };
             tokio::select! {
                 _ = shutdown_rx.changed() => {
                     if *shutdown_rx.borrow() {
                         break;
                     }
                 }
-                _ = interval.tick() => {
-                    let snap = state.telemetry_snapshot().await;
-                    if let Ok(json) = serde_json::to_string(&snap) {
-                        if tx.send(Ok(Event::default().data(json))).await.is_err() {
-                            break;
-                        }
-                    }
-                }
+                _ = state.ui_notify.notified() => {}
+                _ = tokio::time::sleep(Duration::from_millis(wait_ms)) => {}
             }
         }
     });
@@ -408,13 +540,25 @@ async fn post_bind_mode_a(
     ctx.state
         .bind_all_mode_a
         .store(req.bind_all, Ordering::Relaxed);
-    Json(refresh_network_status(&ctx.state, false).await)
+    crate::storage::save_config(&ctx.state).await;
+    let status = refresh_network_status(&ctx.state, false).await;
+    ctx.state.notify_ui();
+    Json(status)
 }
 
 #[derive(Deserialize)]
 struct SettingsRequest {
     receive_dir: Option<String>,
     auto_accept: Option<bool>,
+    auto_accept_mode: Option<AutoAcceptMode>,
+    default_conflict_mode: Option<ConflictMode>,
+    pin: Option<String>,
+    bandwidth_limit_mbps: Option<u64>,
+    enable_zstd: Option<bool>,
+    verify_blake3: Option<bool>,
+    ignore_os_junk: Option<bool>,
+    skip_locked_files: Option<bool>,
+    sound_enabled: Option<bool>,
 }
 
 async fn post_settings(
@@ -440,8 +584,59 @@ async fn post_settings(
 
     if let Some(auto) = req.auto_accept {
         ctx.state.auto_accept.store(auto, Ordering::Relaxed);
+        if req.auto_accept_mode.is_none() {
+            let mut mode = ctx.state.auto_accept_mode.write().await;
+            *mode = if auto {
+                AutoAcceptMode::AllWired
+            } else {
+                AutoAcceptMode::Ask
+            };
+        }
+    }
+    if let Some(mode_val) = req.auto_accept_mode {
+        let mut guard = ctx.state.auto_accept_mode.write().await;
+        *guard = mode_val;
+        ctx.state.auto_accept.store(
+            matches!(mode_val, AutoAcceptMode::AllWired),
+            Ordering::Relaxed,
+        );
+    }
+    if let Some(cm) = req.default_conflict_mode {
+        let mut guard = ctx.state.default_conflict_mode.write().await;
+        *guard = cm;
+    }
+    if let Some(pin_raw) = req.pin {
+        let trimmed = pin_raw.trim();
+        let mut guard = ctx.state.pin_hash.write().await;
+        if trimmed.is_empty() {
+            *guard = None;
+            ctx.state.mode_a_sessions.write().await.clear();
+        } else {
+            *guard = Some(crate::storage::hash_pin(trimmed));
+            ctx.state.mode_a_sessions.write().await.clear();
+        }
+    }
+    if let Some(bw) = req.bandwidth_limit_mbps {
+        ctx.state.bandwidth_limit_mbps.store(bw, Ordering::Relaxed);
+    }
+    if let Some(z) = req.enable_zstd {
+        ctx.state.enable_zstd.store(z, Ordering::Relaxed);
+    }
+    if let Some(b) = req.verify_blake3 {
+        ctx.state.verify_blake3.store(b, Ordering::Relaxed);
+    }
+    if let Some(j) = req.ignore_os_junk {
+        ctx.state.ignore_os_junk.store(j, Ordering::Relaxed);
+    }
+    if let Some(s) = req.skip_locked_files {
+        ctx.state.skip_locked_files.store(s, Ordering::Relaxed);
+    }
+    if let Some(snd) = req.sound_enabled {
+        ctx.state.sound_enabled.store(snd, Ordering::Relaxed);
     }
 
+    crate::storage::save_config(&ctx.state).await;
+    ctx.state.notify_ui();
     Json(ctx.state.telemetry_snapshot().await).into_response()
 }
 
@@ -497,6 +692,38 @@ async fn post_pick_folders(Query(q): Query<PickFolderQuery>) -> Response {
         rfd::FileDialog::new()
             .set_title(&title)
             .pick_folders()
+            .map(|list| {
+                list.into_iter()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+            })
+    })
+    .await;
+
+    match res {
+        Ok(Some(paths)) if !paths.is_empty() => Json(PickFoldersResponse {
+            cancelled: false,
+            paths,
+        })
+        .into_response(),
+        Ok(_) => Json(PickFoldersResponse {
+            cancelled: true,
+            paths: Vec::new(),
+        })
+        .into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn post_pick_files(Query(q): Query<PickFolderQuery>) -> Response {
+    let title = q
+        .title
+        .unwrap_or_else(|| "Select Files to Send".to_string());
+
+    let res = tokio::task::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_title(&title)
+            .pick_files()
             .map(|list| {
                 list.into_iter()
                     .map(|p| p.to_string_lossy().into_owned())
@@ -732,8 +959,11 @@ async fn post_add_share(
                 entry.total_bytes = stats.total_bytes;
             }
         }
+        drop(shares);
+        state_clone.notify_ui();
     });
 
+    ctx.state.notify_ui();
     Json(share).into_response()
 }
 
@@ -743,7 +973,10 @@ async fn delete_share(
 ) -> Json<Vec<SharedFolder>> {
     let mut shares = ctx.state.shared_folders.write().await;
     shares.retain(|s| s.id != id);
-    Json(shares.clone())
+    let out = shares.clone();
+    drop(shares);
+    ctx.state.notify_ui();
+    Json(out)
 }
 
 #[derive(Deserialize)]
@@ -757,35 +990,50 @@ async fn post_manual_peer(
     State(ctx): State<WebServerCtx>,
     Json(req): Json<ManualPeerRequest>,
 ) -> Response {
-    let ip_str = req.ip.trim().to_string();
-    let Ok(parsed_ip) = ip_str.parse::<std::net::Ipv4Addr>() else {
-        return api_error(StatusCode::BAD_REQUEST, "Enter a valid IPv4 address");
+    let local_ip = ctx.state.network_status.read().await.selected_ip.clone();
+    let parsed_ip = match resolve_peer_address_input(&req.ip, local_ip.as_deref()) {
+        Ok(ip) => ip,
+        Err(e) => return api_error(StatusCode::BAD_REQUEST, e),
     };
     let peer_id = format!("manual:{parsed_ip}");
+    let hostname = req
+        .hostname
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| format!("Peer ({parsed_ip})"));
+    let is_favorite = ctx
+        .state
+        .favorites
+        .read()
+        .await
+        .iter()
+        .any(|f| f.hostname.eq_ignore_ascii_case(&hostname));
+
     let peer = PeerInfo {
         instance_id: peer_id.clone(),
-        hostname: req
-            .hostname
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| format!("Peer ({parsed_ip})")),
+        hostname,
         ip: parsed_ip.to_string(),
         tcp_port: req.port.unwrap_or(ctx.state.mode_b_port),
         http_port: ctx.state.mode_a_port,
-        interface_name: if crate::network::is_apipa_ipv4(parsed_ip) {
+        interface_name: if is_apipa_ipv4(parsed_ip) {
             "Direct Wire".to_string()
         } else {
             "Manual IP".to_string()
         },
-        is_apipa: crate::network::is_apipa_ipv4(parsed_ip),
+        is_apipa: is_apipa_ipv4(parsed_ip),
         auto_accept: false,
         manual: true,
         last_seen_unix_ms: now_unix_ms(),
+        link_speed_label: None,
+        link_speed_bps: None,
+        pin_enabled: false,
+        is_favorite,
     };
     {
         let mut peers = ctx.state.peers.write().await;
         peers.insert(peer_id, peer.clone());
     }
+    ctx.state.notify_ui();
     Json(peer).into_response()
 }
 
@@ -795,6 +1043,7 @@ async fn delete_peer(
 ) -> StatusCode {
     let mut peers = ctx.state.peers.write().await;
     peers.remove(&id);
+    ctx.state.notify_ui();
     StatusCode::NO_CONTENT
 }
 
@@ -808,31 +1057,53 @@ async fn get_queue(State(ctx): State<WebServerCtx>) -> Json<Vec<QueuedFolderItem
 
 #[derive(Deserialize)]
 struct QueueAddRequest {
-    peer_id: String,
+    peer_id: Option<String>,
+    peer_ids: Option<Vec<String>>,
     folder_paths: Vec<String>,
     conflict_mode: Option<ConflictMode>,
+    pin: Option<String>,
+    use_zstd: Option<bool>,
+    verify_blake3: Option<bool>,
 }
 
 async fn post_queue_add(
     State(ctx): State<WebServerCtx>,
     Json(req): Json<QueueAddRequest>,
 ) -> Response {
-    let peer = {
-        let peers = ctx.state.peers.read().await;
-        peers.get(&req.peer_id).cloned()
-    };
-    let Some(peer) = peer else {
-        return api_error(StatusCode::NOT_FOUND, "Selected peer is no longer available");
-    };
-
+    let mut target_ids: Vec<String> = req.peer_ids.unwrap_or_default();
+    if let Some(single) = req.peer_id {
+        if !single.trim().is_empty() && !target_ids.contains(&single) {
+            target_ids.push(single);
+        }
+    }
+    if target_ids.is_empty() {
+        return api_error(StatusCode::BAD_REQUEST, "No recipient peer selected");
+    }
     if req.folder_paths.is_empty() {
         return api_error(StatusCode::BAD_REQUEST, "No folders specified");
     }
 
-    let conflict_mode = req.conflict_mode.unwrap_or_default();
-    let peer_label = format!("{} ({})", peer.hostname, peer.ip);
-    let mut added = Vec::new();
+    let resolved_peers: Vec<PeerInfo> = {
+        let peers = ctx.state.peers.read().await;
+        target_ids
+            .iter()
+            .filter_map(|id| peers.get(id).cloned())
+            .collect()
+    };
+    if resolved_peers.is_empty() {
+        return api_error(StatusCode::NOT_FOUND, "Selected peer is no longer available");
+    }
 
+    let default_cm = *ctx.state.default_conflict_mode.read().await;
+    let conflict_mode = req.conflict_mode.unwrap_or(default_cm);
+    let use_zstd = req
+        .use_zstd
+        .unwrap_or_else(|| ctx.state.enable_zstd.load(Ordering::Relaxed));
+    let verify_blake3 = req
+        .verify_blake3
+        .unwrap_or_else(|| ctx.state.verify_blake3.load(Ordering::Relaxed));
+
+    let mut scanned_paths: Vec<(PathBuf, String, u64, u64)> = Vec::new();
     for raw in req.folder_paths {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -856,21 +1127,36 @@ async fn post_queue_add(
             .await
             .ok()
             .and_then(|r| r.ok());
-
-        added.push(QueuedFolderItem {
-            id: generate_id("q"),
-            peer_id: peer.instance_id.clone(),
-            peer_label: peer_label.clone(),
-            peer_ip: peer.ip.clone(),
-            peer_port: peer.tcp_port,
-            folder_path: folder_path.to_string_lossy().into_owned(),
+        scanned_paths.push((
+            folder_path,
             folder_name,
-            total_files: stats.as_ref().map(|s| s.total_files).unwrap_or(0),
-            total_bytes: stats.as_ref().map(|s| s.total_bytes).unwrap_or(0),
-            conflict_mode,
-            resume_token: generate_id("res"),
-            added_at_unix_ms: now_unix_ms(),
-        });
+            stats.as_ref().map(|s| s.total_files).unwrap_or(0),
+            stats.as_ref().map(|s| s.total_bytes).unwrap_or(0),
+        ));
+    }
+
+    let mut added = Vec::new();
+    for peer in resolved_peers {
+        let peer_label = format!("{} ({})", peer.hostname, peer.ip);
+        for (folder_path, folder_name, total_files, total_bytes) in &scanned_paths {
+            added.push(QueuedFolderItem {
+                id: generate_id("q"),
+                peer_id: peer.instance_id.clone(),
+                peer_label: peer_label.clone(),
+                peer_ip: peer.ip.clone(),
+                peer_port: peer.tcp_port,
+                folder_path: folder_path.to_string_lossy().into_owned(),
+                folder_name: folder_name.clone(),
+                total_files: *total_files,
+                total_bytes: *total_bytes,
+                conflict_mode,
+                resume_token: generate_id("res"),
+                pin: req.pin.clone(),
+                use_zstd,
+                verify_blake3,
+                added_at_unix_ms: now_unix_ms(),
+            });
+        }
     }
 
     let count = added.len();
@@ -878,7 +1164,10 @@ async fn post_queue_add(
         let mut q = ctx.state.send_queue.lock().await;
         q.extend(added);
     }
+    ctx.state.queue_paused.store(false, Ordering::Release);
+    crate::storage::save_queue(&ctx.state).await;
     ctx.state.queue_notify.notify_one();
+    ctx.state.notify_ui();
 
     Json(serde_json::json!({ "queued": count })).into_response()
 }
@@ -889,7 +1178,11 @@ async fn delete_queue_item(
 ) -> Json<Vec<QueuedFolderItem>> {
     let mut q = ctx.state.send_queue.lock().await;
     q.retain(|item| item.id != id);
-    Json(q.clone())
+    let out = q.clone();
+    drop(q);
+    crate::storage::save_queue(&ctx.state).await;
+    ctx.state.notify_ui();
+    Json(out)
 }
 
 #[derive(Deserialize)]
@@ -902,16 +1195,21 @@ async fn post_queue_move(
     AxumPath(id): AxumPath<String>,
     Json(req): Json<QueueMoveRequest>,
 ) -> Json<Vec<QueuedFolderItem>> {
-    let mut q = ctx.state.send_queue.lock().await;
-    if let Some(pos) = q.iter().position(|item| item.id == id) {
-        let new_pos = (pos as isize + req.delta as isize)
-            .clamp(0, q.len().saturating_sub(1) as isize) as usize;
-        if new_pos != pos {
-            let item = q.remove(pos);
-            q.insert(new_pos, item);
+    let out = {
+        let mut q = ctx.state.send_queue.lock().await;
+        if let Some(pos) = q.iter().position(|item| item.id == id) {
+            let new_pos = (pos as isize + req.delta as isize)
+                .clamp(0, q.len().saturating_sub(1) as isize) as usize;
+            if new_pos != pos {
+                let item = q.remove(pos);
+                q.insert(new_pos, item);
+            }
         }
-    }
-    Json(q.clone())
+        q.clone()
+    };
+    crate::storage::save_queue(&ctx.state).await;
+    ctx.state.notify_ui();
+    Json(out)
 }
 
 #[derive(Deserialize)]
@@ -972,6 +1270,8 @@ struct DropUploadQuery {
     total_bytes: Option<u64>,
     total_files: Option<u64>,
     conflict_mode: Option<ConflictMode>,
+    resume_token: Option<String>,
+    pin: Option<String>,
 }
 
 struct DropTarEntry {
@@ -1088,18 +1388,30 @@ async fn post_drop_upload(
         total_bytes: q.total_bytes.unwrap_or(0),
         total_files: q.total_files.unwrap_or(0),
         conflict_mode,
-        resume_token: None,
+        resume_token: q.resume_token.clone(),
         has_manifest: false,
+        manifest_compressed: false,
+        payload_kind: PayloadKind::Folder,
+        text_preview: None,
+        pin: q.pin.clone(),
+        use_zstd: false,
+        verify_blake3: false,
+        preflight_only: false,
     };
 
-    if let Err(e) = write_json_frame(&mut stream, &header).await {
+    if let Err(e) = write_json_frame(&mut stream, &header, crate::protocol::MAX_HEADER_BYTES).await {
         transfer.set_error(e.to_string()).await;
         ctx.state.finish_active_transfer(&transfer_id).await;
         return api_error(StatusCode::BAD_GATEWAY, format!("Handshake failed: {e}"));
     }
 
     let decision: TransferDecision =
-        match tokio::time::timeout(Duration::from_secs(300), read_json_frame(&mut stream)).await {
+        match tokio::time::timeout(
+            Duration::from_secs(300),
+            read_json_frame(&mut stream, crate::protocol::MAX_HEADER_BYTES),
+        )
+        .await
+        {
             Ok(Ok(d)) => d,
             Ok(Err(e)) => {
                 transfer.set_error(e.to_string()).await;
@@ -1118,8 +1430,13 @@ async fn post_drop_upload(
     if !decision.accepted {
         transfer.set_phase(TransferPhase::Declined).await;
         ctx.state.finish_active_transfer(&transfer_id).await;
+        let status = if decision.pin_required {
+            StatusCode::UNAUTHORIZED
+        } else {
+            StatusCode::FORBIDDEN
+        };
         return api_error(
-            StatusCode::FORBIDDEN,
+            status,
             decision.reason.unwrap_or_else(|| "Declined by peer".to_string()),
         );
     }
@@ -1156,16 +1473,22 @@ async fn post_drop_upload(
     });
 
     let transfer_net = Arc::clone(&transfer);
+    let state_net = Arc::clone(&ctx.state);
     let net_handle = tokio::spawn(async move {
-        let mut async_writer = tokio::io::BufWriter::with_capacity(IO_BUFFER_SIZE, &mut stream);
-        write_chunked_tar_from_duplex(&mut duplex_rx, &mut async_writer, Some(&transfer_net))
-            .await?;
-        let s = async_writer.into_inner();
-        let _ = write_session_end(s).await;
-        let result: TransferResult =
-            tokio::time::timeout(Duration::from_secs(60), read_json_frame(s))
-                .await
-                .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "Confirmation timeout"))??;
+        write_chunked_tar_from_duplex_throttled(
+            &mut duplex_rx,
+            &mut stream,
+            Some(&transfer_net),
+            Some(&state_net),
+        )
+        .await?;
+        let result: TransferResult = tokio::time::timeout(
+            Duration::from_secs(60),
+            read_json_frame(&mut stream, crate::protocol::MAX_HEADER_BYTES),
+        )
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "Confirmation timeout"))??;
+        let _ = write_session_end(&mut stream).await;
         Ok::<TransferResult, io::Error>(result)
     });
 
@@ -1302,16 +1625,19 @@ async fn post_cancel_transfer(
     State(ctx): State<WebServerCtx>,
     Json(req): Json<CancelTransferRequest>,
 ) -> Json<serde_json::Value> {
-    let guard = ctx.state.active_transfers.read().await;
-    if let Some(ref tid) = req.transfer_id {
-        if let Some(t) = guard.get(tid) {
-            t.cancel();
-        }
-    } else {
-        for t in guard.values() {
-            t.cancel();
+    {
+        let guard = ctx.state.active_transfers.read().await;
+        if let Some(ref tid) = req.transfer_id {
+            if let Some(t) = guard.get(tid) {
+                t.cancel();
+            }
+        } else {
+            for t in guard.values() {
+                t.cancel();
+            }
         }
     }
+    ctx.state.notify_ui();
     Json(serde_json::json!({ "cancelled": true }))
 }
 
@@ -1319,6 +1645,8 @@ async fn post_cancel_transfer(
 struct RespondTransferRequest {
     transfer_id: String,
     accept: bool,
+    #[serde(default)]
+    merge_into_receive_dir: bool,
 }
 
 async fn post_respond_transfer(
@@ -1335,11 +1663,17 @@ async fn post_respond_transfer(
             "Transfer request already expired or handled",
         );
     };
-    let _ = entry.responder.send(req.accept);
+    let _ = entry.responder.send(IncomingDecision {
+        accept: req.accept,
+        merge_into_receive_dir: req.merge_into_receive_dir,
+    });
+    ctx.state.notify_ui();
     Json(serde_json::json!({ "ok": true })).into_response()
 }
 
 async fn post_shutdown(State(ctx): State<WebServerCtx>) -> Json<serde_json::Value> {
+    crate::storage::save_config(&ctx.state).await;
+    crate::storage::save_queue(&ctx.state).await;
     let _ = ctx.state.shutdown_tx.send(true);
     Json(serde_json::json!({ "shutting_down": true }))
 }
@@ -1357,9 +1691,15 @@ struct ModeAShareInfo {
     scanning: bool,
 }
 
-async fn get_mode_a_shares(State(ctx): State<WebServerCtx>) -> Json<Vec<ModeAShareInfo>> {
+async fn get_mode_a_shares(
+    State(ctx): State<WebServerCtx>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(resp) = require_mode_a_auth(&ctx, &headers).await {
+        return resp;
+    }
     let shares = ctx.state.shared_folders.read().await;
-    let out = shares
+    let out: Vec<ModeAShareInfo> = shares
         .iter()
         .map(|s| ModeAShareInfo {
             id: s.id.clone(),
@@ -1369,7 +1709,7 @@ async fn get_mode_a_shares(State(ctx): State<WebServerCtx>) -> Json<Vec<ModeASha
             scanning: s.scanning,
         })
         .collect();
-    Json(out)
+    Json(out).into_response()
 }
 
 #[derive(Deserialize)]
@@ -1396,8 +1736,12 @@ struct ModeABrowseResponse {
 
 async fn get_mode_a_browse(
     State(ctx): State<WebServerCtx>,
+    headers: HeaderMap,
     Query(q): Query<ModeABrowseQuery>,
 ) -> Response {
+    if let Err(resp) = require_mode_a_auth(&ctx, &headers).await {
+        return resp;
+    }
     let share = {
         let shares = ctx.state.shared_folders.read().await;
         shares.iter().find(|s| s.id == q.id).cloned()
@@ -1486,8 +1830,12 @@ struct ModeADownloadQuery {
 
 async fn get_mode_a_download(
     State(ctx): State<WebServerCtx>,
+    headers: HeaderMap,
     Query(q): Query<ModeADownloadQuery>,
 ) -> Response {
+    if let Err(resp) = require_mode_a_auth(&ctx, &headers).await {
+        return resp;
+    }
     let share = {
         let shares = ctx.state.shared_folders.read().await;
         shares.iter().find(|s| s.id == q.id).cloned()
@@ -1633,9 +1981,13 @@ struct ModeAUploadResponse {
 
 async fn post_mode_a_upload(
     State(ctx): State<WebServerCtx>,
+    headers: HeaderMap,
     Query(q): Query<ModeAUploadQuery>,
     mut multipart: Multipart,
 ) -> Response {
+    if let Err(resp) = require_mode_a_auth(&ctx, &headers).await {
+        return resp;
+    }
     let _awake = KeepAwakeGuard::acquire();
     let dest_root = ctx.state.receive_dir.read().await.clone();
     if let Err(e) = tokio::fs::create_dir_all(to_windows_long_path(&dest_root)).await {
@@ -1795,19 +2147,14 @@ async fn post_mode_a_upload(
             }
         }
 
-        if let Ok(existing) = tokio::fs::metadata(&long_target).await {
-            let mut perms = existing.permissions();
-            if perms.readonly() {
-                perms.set_readonly(false);
-                let _ = tokio::fs::set_permissions(&long_target, perms).await;
-            }
-        }
+        let part_path = part_path_for(&target_path);
+        let long_part = to_windows_long_path(&part_path);
 
         let file = match tokio::fs::OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(true)
-            .open(&long_target)
+            .open(&long_part)
             .await
         {
             Ok(f) => f,
@@ -1825,6 +2172,8 @@ async fn post_mode_a_upload(
             match f.chunk().await {
                 Ok(Some(chunk)) => {
                     if let Err(e) = writer.write_all(&chunk).await {
+                        drop(writer);
+                        let _ = tokio::fs::remove_file(&long_part).await;
                         let msg = format!("Disk write error for '{}': {e}", rel_display);
                         transfer.set_error(msg.clone()).await;
                         ctx.state.finish_active_transfer(&transfer_id).await;
@@ -1836,6 +2185,8 @@ async fn post_mode_a_upload(
                 }
                 Ok(None) => break,
                 Err(e) => {
+                    drop(writer);
+                    let _ = tokio::fs::remove_file(&long_part).await;
                     let msg = format!("Upload chunk error for '{}': {e}", rel_display);
                     transfer.set_error(msg.clone()).await;
                     ctx.state.finish_active_transfer(&transfer_id).await;
@@ -1845,7 +2196,18 @@ async fn post_mode_a_upload(
         }
 
         if let Err(e) = writer.flush().await {
+            drop(writer);
+            let _ = tokio::fs::remove_file(&long_part).await;
             let msg = format!("Flush error for '{}': {e}", rel_display);
+            transfer.set_error(msg.clone()).await;
+            ctx.state.finish_active_transfer(&transfer_id).await;
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, msg);
+        }
+        drop(writer);
+
+        if let Err(e) = promote_part_file_async(&long_part, &long_target).await {
+            let _ = tokio::fs::remove_file(&long_part).await;
+            let msg = format!("Failed finalizing '{}': {e}", rel_display);
             transfer.set_error(msg.clone()).await;
             ctx.state.finish_active_transfer(&transfer_id).await;
             return api_error(StatusCode::INTERNAL_SERVER_ERROR, msg);
@@ -1877,4 +2239,556 @@ async fn post_mode_a_upload(
 
 pub fn format_path_for_display(p: &Path) -> String {
     p.to_string_lossy().into_owned()
+}
+
+// =============================================================================
+// v0.3 Power-User Endpoints: PIN Auth, QR SVG, Text Drop, Favorites, Retry,
+// Pause/Resume, Pre-Flight, Cleanup, Shell Context Menu & Diagnostics
+// =============================================================================
+
+#[derive(Deserialize)]
+struct ModeAAuthRequest {
+    pin: String,
+}
+
+async fn post_mode_a_auth(
+    State(ctx): State<WebServerCtx>,
+    Json(req): Json<ModeAAuthRequest>,
+) -> Response {
+    let expected = ctx.state.pin_hash.read().await.clone();
+    if let Some(expected_hash) = expected {
+        if crate::storage::hash_pin(req.pin.trim()) != expected_hash {
+            return api_error(StatusCode::UNAUTHORIZED, "Invalid PIN");
+        }
+    }
+    let tok = generate_id("sess");
+    {
+        let mut sessions = ctx.state.mode_a_sessions.write().await;
+        sessions.insert(tok.clone());
+    }
+    let cookie = format!("wd_session={tok}; HttpOnly; SameSite=Strict; Path=/");
+    let mut headers = HeaderMap::new();
+    if let Ok(val) = HeaderValue::from_str(&cookie) {
+        headers.insert(header::SET_COOKIE, val);
+    }
+    (StatusCode::OK, headers, Json(serde_json::json!({ "ok": true }))).into_response()
+}
+
+#[derive(Deserialize)]
+struct QrQuery {
+    url: Option<String>,
+}
+
+async fn get_mode_a_qr_svg(
+    State(ctx): State<WebServerCtx>,
+    Query(q): Query<QrQuery>,
+) -> Response {
+    let url = match q.url.filter(|s| !s.trim().is_empty()) {
+        Some(u) => u,
+        None => ctx
+            .state
+            .network_status
+            .read()
+            .await
+            .mode_a_url
+            .clone()
+            .unwrap_or_else(|| format!("http://127.0.0.1:{}", ctx.state.mode_a_port)),
+    };
+
+    let Ok(code) = qrcode::QrCode::new(url.as_bytes()) else {
+        return api_error(StatusCode::BAD_REQUEST, "Could not encode QR URL");
+    };
+    let svg = code
+        .render::<qrcode::render::svg::Color>()
+        .min_dimensions(200, 200)
+        .dark_color(qrcode::render::svg::Color("#000000"))
+        .light_color(qrcode::render::svg::Color("#ffffff"))
+        .build();
+
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "image/svg+xml; charset=utf-8")],
+        svg,
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct ModeATextRequest {
+    content: String,
+    sender_hostname: Option<String>,
+}
+
+async fn post_mode_a_text(
+    State(ctx): State<WebServerCtx>,
+    headers: HeaderMap,
+    Json(req): Json<ModeATextRequest>,
+) -> Response {
+    if let Err(resp) = require_mode_a_auth(&ctx, &headers).await {
+        return resp;
+    }
+    if req.content.is_empty() {
+        return api_error(StatusCode::BAD_REQUEST, "Text cannot be empty");
+    }
+    if req.content.len() > crate::protocol::MAX_TEXT_BYTES {
+        return api_error(StatusCode::PAYLOAD_TOO_LARGE, "Text exceeds 2 MB limit");
+    }
+    let lower = req.content.trim().to_lowercase();
+    let is_url = lower.starts_with("http://") || lower.starts_with("https://");
+    {
+        let mut clips = ctx.state.recent_clips.write().await;
+        clips.insert(
+            0,
+            ReceivedClip {
+                id: generate_id("clip"),
+                sender_hostname: req
+                    .sender_hostname
+                    .unwrap_or_else(|| "Browser Client".to_string()),
+                sender_ip: "Browser".to_string(),
+                content: req.content,
+                is_url,
+                received_at_unix_ms: now_unix_ms(),
+            },
+        );
+        clips.truncate(30);
+    }
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "ok": true })).into_response()
+}
+
+#[derive(Deserialize)]
+struct SendTextRequest {
+    peer_id: String,
+    text: String,
+    pin: Option<String>,
+}
+
+async fn post_send_text(
+    State(ctx): State<WebServerCtx>,
+    Json(req): Json<SendTextRequest>,
+) -> Response {
+    let peer = {
+        let peers = ctx.state.peers.read().await;
+        peers.get(&req.peer_id).cloned()
+    };
+    let Some(peer) = peer else {
+        return api_error(StatusCode::NOT_FOUND, "Selected peer is no longer available");
+    };
+    let Ok(ip) = peer.ip.parse::<IpAddr>() else {
+        return api_error(StatusCode::BAD_REQUEST, "Peer IP address is invalid");
+    };
+    let peer_addr = SocketAddr::new(ip, peer.tcp_port);
+    match send_text_to_peer(
+        Some(&ctx.state),
+        peer_addr,
+        ctx.state.hostname.clone(),
+        req.text,
+        req.pin,
+    )
+    .await
+    {
+        Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
+        Err(e) if e.starts_with("PIN_REQUIRED") => (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": e, "pin_required": true })),
+        )
+            .into_response(),
+        Err(e) => api_error(StatusCode::BAD_GATEWAY, e),
+    }
+}
+
+async fn delete_clip(
+    State(ctx): State<WebServerCtx>,
+    AxumPath(id): AxumPath<String>,
+) -> Json<serde_json::Value> {
+    let mut clips = ctx.state.recent_clips.write().await;
+    clips.retain(|c| c.id != id);
+    drop(clips);
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn post_clear_clips(State(ctx): State<WebServerCtx>) -> Json<serde_json::Value> {
+    ctx.state.recent_clips.write().await.clear();
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct StagePathsRequest {
+    paths: Vec<String>,
+}
+
+async fn post_stage_paths(
+    State(ctx): State<WebServerCtx>,
+    Json(req): Json<StagePathsRequest>,
+) -> Json<serde_json::Value> {
+    {
+        let mut staged = ctx.state.staged_paths.write().await;
+        for raw in req.paths {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() && !staged.iter().any(|p| p.eq_ignore_ascii_case(trimmed)) {
+                staged.push(trimmed.to_string());
+            }
+        }
+    }
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "ok": true }))
+}
+
+async fn post_clear_staged(State(ctx): State<WebServerCtx>) -> Json<serde_json::Value> {
+    ctx.state.staged_paths.write().await.clear();
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct ShellMenuRequest {
+    enable: bool,
+}
+
+#[cfg(windows)]
+fn is_shell_context_menu_installed_sync() -> bool {
+    std::process::Command::new("reg")
+        .args(["query", r"HKCU\Software\Classes\Directory\shell\WireDrop"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+#[cfg(not(windows))]
+fn is_shell_context_menu_installed_sync() -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn set_shell_context_menu_sync(enable: bool) -> Result<(), String> {
+    if enable {
+        let exe = std::env::current_exe().map_err(|e| format!("current_exe failed: {e}"))?;
+        let exe_str = exe.to_string_lossy();
+        let cmd_val = format!("\"{exe_str}\" --send \"%1\"");
+
+        for base in [
+            r"HKCU\Software\Classes\Directory\shell\WireDrop",
+            r"HKCU\Software\Classes\*\shell\WireDrop",
+        ] {
+            let st1 = std::process::Command::new("reg")
+                .args(["add", base, "/ve", "/d", "Send with WireDrop", "/f"])
+                .status()
+                .map_err(|e| format!("reg add failed: {e}"))?;
+            if !st1.success() {
+                return Err("Failed adding Explorer context menu entry".to_string());
+            }
+            let _ = std::process::Command::new("reg")
+                .args(["add", base, "/v", "Icon", "/d", &format!("{exe_str},0"), "/f"])
+                .status();
+            let cmd_key = format!(r"{base}\command");
+            let st2 = std::process::Command::new("reg")
+                .args(["add", &cmd_key, "/ve", "/d", &cmd_val, "/f"])
+                .status()
+                .map_err(|e| format!("reg add command failed: {e}"))?;
+            if !st2.success() {
+                return Err("Failed adding Explorer context menu command".to_string());
+            }
+        }
+    } else {
+        for base in [
+            r"HKCU\Software\Classes\Directory\shell\WireDrop",
+            r"HKCU\Software\Classes\*\shell\WireDrop",
+        ] {
+            let _ = std::process::Command::new("reg")
+                .args(["delete", base, "/f"])
+                .status();
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn set_shell_context_menu_sync(_enable: bool) -> Result<(), String> {
+    Err("Windows Explorer context menu is only supported on Windows".to_string())
+}
+
+async fn get_shell_context_menu() -> Json<serde_json::Value> {
+    let installed = tokio::task::spawn_blocking(is_shell_context_menu_installed_sync)
+        .await
+        .unwrap_or(false);
+    Json(serde_json::json!({ "installed": installed }))
+}
+
+async fn post_shell_context_menu(Json(req): Json<ShellMenuRequest>) -> Response {
+    let enable = req.enable;
+    match tokio::task::spawn_blocking(move || set_shell_context_menu_sync(enable)).await {
+        Ok(Ok(())) => Json(serde_json::json!({ "installed": enable })).into_response(),
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn post_cleanup_parts(State(ctx): State<WebServerCtx>) -> Response {
+    let receive_active = {
+        let active = ctx.state.active_transfers.read().await;
+        active.values().any(|t| {
+            matches!(
+                t.direction,
+                TransferDirection::Receive | TransferDirection::ModeAUpload
+            )
+        })
+    };
+    if receive_active {
+        return api_error(
+            StatusCode::CONFLICT,
+            "Cannot clean partial files while a receive or upload transfer is active",
+        );
+    }
+
+    let receive_dir = ctx.state.receive_dir.read().await.clone();
+    let (deleted_files, reclaimed_bytes) = tokio::task::spawn_blocking(move || {
+        crate::storage::cleanup_stale_part_files_sync(&receive_dir, None)
+    })
+    .await
+    .unwrap_or((0, 0));
+
+    ctx.state
+        .log_diag(format!(
+            "Cleaned {deleted_files} partial file(s), reclaimed {reclaimed_bytes} bytes"
+        ))
+        .await;
+    Json(serde_json::json!({
+        "deleted_files": deleted_files,
+        "reclaimed_bytes": reclaimed_bytes
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+struct ToggleFavoriteRequest {
+    hostname: String,
+    label: Option<String>,
+}
+
+async fn post_toggle_favorite(
+    State(ctx): State<WebServerCtx>,
+    Json(req): Json<ToggleFavoriteRequest>,
+) -> Json<serde_json::Value> {
+    let target_host = req.hostname.trim();
+    let is_fav = {
+        let mut favs = ctx.state.favorites.write().await;
+        if let Some(pos) = favs
+            .iter()
+            .position(|f| f.hostname.eq_ignore_ascii_case(target_host))
+        {
+            favs.remove(pos);
+            false
+        } else {
+            favs.push(FavoritePeer {
+                hostname: target_host.to_string(),
+                label: req.label,
+            });
+            true
+        }
+    };
+    crate::storage::save_config(&ctx.state).await;
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "is_favorite": is_fav }))
+}
+
+#[derive(Deserialize)]
+struct PreflightRequest {
+    peer_id: String,
+    folder_name: String,
+    manifest: Vec<ManifestFile>,
+    total_bytes: u64,
+    conflict_mode: Option<ConflictMode>,
+    pin: Option<String>,
+}
+
+async fn post_transfer_preflight(
+    State(ctx): State<WebServerCtx>,
+    Json(req): Json<PreflightRequest>,
+) -> Response {
+    let peer = {
+        let peers = ctx.state.peers.read().await;
+        peers.get(&req.peer_id).cloned()
+    };
+    let Some(peer) = peer else {
+        return api_error(StatusCode::NOT_FOUND, "Selected peer is no longer available");
+    };
+    let Ok(ip) = peer.ip.parse::<IpAddr>() else {
+        return api_error(StatusCode::BAD_REQUEST, "Peer IP address is invalid");
+    };
+    let peer_addr = SocketAddr::new(ip, peer.tcp_port);
+    let cm = req.conflict_mode.unwrap_or(ConflictMode::SkipIdentical);
+    match preflight_folder_with_peer(
+        &ctx.state,
+        peer_addr,
+        &req.folder_name,
+        req.manifest,
+        req.total_bytes,
+        cm,
+        req.pin,
+    )
+    .await
+    {
+        Ok((resume_token, resp)) => {
+            Json(serde_json::json!({ "resume_token": resume_token, "resp": resp })).into_response()
+        }
+        Err(e) if e.starts_with("PIN_REQUIRED") => (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": e, "pin_required": true })),
+        )
+            .into_response(),
+        Err(e) => api_error(StatusCode::BAD_GATEWAY, e),
+    }
+}
+
+#[derive(Deserialize)]
+struct RetryTransferRequest {
+    transfer_id: String,
+    pin: Option<String>,
+}
+
+async fn post_transfer_retry(
+    State(ctx): State<WebServerCtx>,
+    Json(req): Json<RetryTransferRequest>,
+) -> Response {
+    let entry = {
+        let recent = ctx.state.recent_transfers.read().await;
+        recent
+            .iter()
+            .find(|r| r.transfer_id == req.transfer_id)
+            .cloned()
+    };
+    let Some(entry) = entry else {
+        return api_error(StatusCode::NOT_FOUND, "Transfer entry not found in history");
+    };
+    let (Some(folder_path), Some(peer_ip), Some(peer_port)) =
+        (entry.folder_path, entry.peer_ip, entry.peer_port)
+    else {
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            "Transfer history item cannot be retried automatically",
+        );
+    };
+    if !to_windows_long_path(Path::new(&folder_path)).exists() {
+        return api_error(StatusCode::BAD_REQUEST, "Source folder no longer exists");
+    }
+
+    let q_item = QueuedFolderItem {
+        id: generate_id("q"),
+        peer_id: format!("retry:{peer_ip}"),
+        peer_label: entry.peer_label,
+        peer_ip,
+        peer_port,
+        folder_path,
+        folder_name: entry.folder_name,
+        total_files: entry.total_files,
+        total_bytes: entry.total_bytes,
+        conflict_mode: ConflictMode::SkipIdentical,
+        resume_token: generate_id("res"),
+        pin: req.pin,
+        use_zstd: entry.use_zstd,
+        verify_blake3: entry.verify_blake3,
+        added_at_unix_ms: now_unix_ms(),
+    };
+    {
+        let mut q = ctx.state.send_queue.lock().await;
+        q.push(q_item);
+    }
+    ctx.state.queue_paused.store(false, Ordering::Release);
+    crate::storage::save_queue(&ctx.state).await;
+    ctx.state.queue_notify.notify_one();
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "ok": true })).into_response()
+}
+
+async fn post_transfer_pause(State(ctx): State<WebServerCtx>) -> Json<serde_json::Value> {
+    ctx.state.queue_paused.store(true, Ordering::Release);
+    {
+        let active = ctx.state.active_transfers.read().await;
+        for t in active.values() {
+            if matches!(t.direction, TransferDirection::Send) {
+                t.pause_cancel();
+            }
+        }
+    }
+    crate::storage::save_queue(&ctx.state).await;
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "paused": true }))
+}
+
+async fn post_transfer_resume(State(ctx): State<WebServerCtx>) -> Json<serde_json::Value> {
+    ctx.state.queue_paused.store(false, Ordering::Release);
+    ctx.state.queue_notify.notify_one();
+    ctx.state.notify_ui();
+    Json(serde_json::json!({ "paused": false }))
+}
+
+async fn get_diagnostics(State(ctx): State<WebServerCtx>) -> Json<serde_json::Value> {
+    let snap = ctx.state.telemetry_snapshot().await;
+    let logs: Vec<String> = ctx
+        .state
+        .diagnostics_log
+        .lock()
+        .await
+        .iter()
+        .cloned()
+        .collect();
+    let skipped_locked: Vec<String> = ctx
+        .state
+        .skipped_locked_log
+        .lock()
+        .await
+        .iter()
+        .cloned()
+        .collect();
+
+    Json(serde_json::json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "hostname": ctx.state.hostname,
+        "ports": {
+            "local_ui": ctx.state.local_ui_port.load(Ordering::Relaxed),
+            "mode_a_http": ctx.state.mode_a_port,
+            "mode_b_tcp": ctx.state.mode_b_port,
+            "discovery_udp": ctx.state.discovery_port
+        },
+        "network": snap.network,
+        "config_summary": {
+            "receive_dir": snap.receive_dir,
+            "auto_accept_mode": snap.auto_accept_mode,
+            "default_conflict_mode": snap.default_conflict_mode,
+            "pin_enabled": snap.pin_enabled,
+            "bandwidth_limit_mbps": snap.bandwidth_limit_mbps,
+            "enable_zstd": snap.enable_zstd,
+            "verify_blake3": snap.verify_blake3,
+            "ignore_os_junk": snap.ignore_os_junk,
+            "skip_locked_files": snap.skip_locked_files,
+            "sound_enabled": snap.sound_enabled,
+            "queue_paused": snap.queue_paused
+        },
+        "skipped_locked_log": skipped_locked,
+        "diagnostics_log": logs
+    }))
+}
+
+#[derive(Deserialize)]
+struct ProbePeerRequest {
+    ip: String,
+    port: Option<u16>,
+}
+
+async fn post_probe_peer(
+    State(ctx): State<WebServerCtx>,
+    Json(req): Json<ProbePeerRequest>,
+) -> Response {
+    let local_ip = ctx.state.network_status.read().await.selected_ip.clone();
+    let parsed_ip = match resolve_peer_address_input(&req.ip, local_ip.as_deref()) {
+        Ok(ip) => ip,
+        Err(e) => return api_error(StatusCode::BAD_REQUEST, e),
+    };
+    let port = req.port.unwrap_or(ctx.state.mode_b_port);
+    let res = probe_peer_reachability(IpAddr::V4(parsed_ip), port).await;
+    Json(res).into_response()
 }

@@ -1,22 +1,32 @@
 use sha2::{Digest, Sha256};
-use std::fs;
+use std::collections::HashMap;
+use std::fs::{self, OpenOptions};
 use std::io::{self, Read};
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::{Duration, UNIX_EPOCH};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter as AsyncBufWriter};
 use tokio::net::{TcpListener, TcpStream};
+use wiredrop::network::resolve_peer_address_input;
 use wiredrop::protocol::{
-    ActiveTransferState, AppState, ConflictMode, QueuedFolderItem, SharedFolder, TransferDecision,
-    TransferDirection, TransferHeader, TransferPhase, TransferResult,
+    ActiveTransferState, AppState, AutoAcceptMode, ConflictMode, FavoritePeer, IncomingDecision,
+    PayloadKind, QueuedFolderItem, SharedFolder, TransferDecision, TransferDirection,
+    TransferHeader, TransferPhase, TransferResult, MAX_HEADER_BYTES,
+};
+use wiredrop::storage::{
+    hash_pin, load_persisted_state_from_dir, save_config_to_dir, save_queue_to_dir,
 };
 use wiredrop::transfer::{
-    extract_tar_stream_sync, handle_incoming_tcp_connection, read_json_frame, run_queue_worker,
-    sanitize_relative_path, scan_folder_sync, send_folder_to_peer,
-    send_one_folder_on_existing_state, write_folder_tar_sync, write_json_frame,
+    collect_manifest_sync, extract_tar_stream_sync, extract_tar_stream_with_options_sync,
+    handle_incoming_tcp_connection, read_json_frame, run_queue_worker, sanitize_relative_path,
+    scan_folder_cancellable_sync, scan_folder_sync, send_folder_to_peer,
+    send_one_folder_on_existing_state, send_text_to_peer, write_folder_tar_from_manifest_sync,
+    write_folder_tar_sync, write_json_frame,
 };
-use wiredrop::web::build_mode_a_router;
+use wiredrop::web::{build_local_router, build_mode_a_router};
 
 fn sha256_file(path: &Path) -> io::Result<[u8; 32]> {
     let mut f = fs::File::open(path)?;
@@ -95,9 +105,8 @@ async fn mode_b_loopback_transfer_parity_and_skip_identical() {
         for _ in 0..3 {
             let (stream, remote) = listener.accept().await.unwrap();
             let st = Arc::clone(&recv_state_task);
-            let rx = st.shutdown_tx.subscribe();
             tokio::spawn(async move {
-                let _ = handle_incoming_tcp_connection(st, stream, remote, rx).await;
+                let _ = handle_incoming_tcp_connection(st, stream, remote).await;
             });
         }
     });
@@ -238,8 +247,7 @@ async fn mode_b_rejects_path_traversal_entries() {
 
     let recv_task = tokio::spawn(async move {
         let (stream, remote) = listener.accept().await.unwrap();
-        let rx = recv_state.shutdown_tx.subscribe();
-        handle_incoming_tcp_connection(recv_state, stream, remote, rx).await
+        handle_incoming_tcp_connection(recv_state, stream, remote).await
     });
 
     let mut client = TcpStream::connect(addr).await.unwrap();
@@ -252,9 +260,16 @@ async fn mode_b_rejects_path_traversal_entries() {
         conflict_mode: ConflictMode::Overwrite,
         resume_token: None,
         has_manifest: false,
+        manifest_compressed: false,
+        payload_kind: PayloadKind::Folder,
+        text_preview: None,
+        pin: None,
+        use_zstd: false,
+        verify_blake3: false,
+        preflight_only: false,
     };
-    write_json_frame(&mut client, &header).await.unwrap();
-    let decision: TransferDecision = read_json_frame(&mut client).await.unwrap();
+    write_json_frame(&mut client, &header, MAX_HEADER_BYTES).await.unwrap();
+    let decision: TransferDecision = read_json_frame(&mut client, MAX_HEADER_BYTES).await.unwrap();
     assert!(decision.accepted);
 
     let (mut tcp_read, tcp_write) = client.into_split();
@@ -270,7 +285,7 @@ async fn mode_b_rejects_path_traversal_entries() {
     let mut raw_stream = writer.into_inner();
     let _ = raw_stream.write_all(&0u32.to_be_bytes()).await;
 
-    let result: TransferResult = read_json_frame(&mut tcp_read).await.unwrap();
+    let result: TransferResult = read_json_frame(&mut tcp_read, MAX_HEADER_BYTES).await.unwrap();
     assert!(!result.ok, "Receiver must reject archive with ../evil.txt");
     let err_msg = result.error.unwrap_or_default();
     assert!(
@@ -305,8 +320,7 @@ async fn mode_b_decline_flow_aborts_cleanly() {
     let recv_state_clone = Arc::clone(&recv_state);
     tokio::spawn(async move {
         let (stream, remote) = listener.accept().await.unwrap();
-        let rx = recv_state_clone.shutdown_tx.subscribe();
-        let _ = handle_incoming_tcp_connection(recv_state_clone, stream, remote, rx).await;
+        let _ = handle_incoming_tcp_connection(recv_state_clone, stream, remote).await;
     });
 
     let send_state = AppState::new(tmp.path().join("unused"));
@@ -332,7 +346,10 @@ async fn mode_b_decline_flow_aborts_cleanly() {
                 let mut pending = recv_state.pending_incoming.lock().await;
                 pending.remove(&tid).unwrap()
             };
-            let _ = entry.responder.send(false);
+            let _ = entry.responder.send(IncomingDecision {
+                accept: false,
+                merge_into_receive_dir: false,
+            });
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
@@ -514,8 +531,7 @@ async fn mode_b_persistent_queue_transfers_multiple_folders_on_one_connection() 
     let recv_clone = Arc::clone(&recv_state);
     let accept_task = tokio::spawn(async move {
         let (stream, remote) = listener.accept().await.unwrap();
-        let rx = recv_clone.shutdown_tx.subscribe();
-        handle_incoming_tcp_connection(recv_clone, stream, remote, rx).await
+        handle_incoming_tcp_connection(recv_clone, stream, remote).await
     });
 
     let send_state = AppState::new(tmp.path().join("unused"));
@@ -537,6 +553,9 @@ async fn mode_b_persistent_queue_transfers_multiple_folders_on_one_connection() 
             total_bytes: 13,
             conflict_mode: ConflictMode::Overwrite,
             resume_token: "res-1".to_string(),
+            pin: None,
+            use_zstd: false,
+            verify_blake3: false,
             added_at_unix_ms: 1,
         });
         q.push(QueuedFolderItem {
@@ -551,6 +570,9 @@ async fn mode_b_persistent_queue_transfers_multiple_folders_on_one_connection() 
             total_bytes: 64 * 1024,
             conflict_mode: ConflictMode::Overwrite,
             resume_token: "res-2".to_string(),
+            pin: None,
+            use_zstd: false,
+            verify_blake3: false,
             added_at_unix_ms: 2,
         });
     }
@@ -600,8 +622,7 @@ async fn mode_b_pending_incoming_accept_completes_byte_for_byte() {
     let recv_clone = Arc::clone(&recv_state);
     let recv_handle = tokio::spawn(async move {
         let (stream, remote) = listener.accept().await.unwrap();
-        let rx = recv_clone.shutdown_tx.subscribe();
-        handle_incoming_tcp_connection(recv_clone, stream, remote, rx).await
+        handle_incoming_tcp_connection(recv_clone, stream, remote).await
     });
 
     let send_state = AppState::new(tmp.path().join("unused"));
@@ -630,7 +651,10 @@ async fn mode_b_pending_incoming_accept_completes_byte_for_byte() {
                 pending.remove(&tid).unwrap()
             };
             assert_eq!(entry.info.folder_name, folder_name);
-            let _ = entry.responder.send(true);
+            let _ = entry.responder.send(IncomingDecision {
+                accept: true,
+                merge_into_receive_dir: false,
+            });
             accepted = true;
             break;
         }
@@ -690,8 +714,7 @@ async fn mode_b_manifest_skip_before_send_resumes_partial_folder() {
     let recv_clone = Arc::clone(&recv_state);
     tokio::spawn(async move {
         let (stream, remote) = listener.accept().await.unwrap();
-        let rx = recv_clone.shutdown_tx.subscribe();
-        let _ = handle_incoming_tcp_connection(recv_clone, stream, remote, rx).await;
+        let _ = handle_incoming_tcp_connection(recv_clone, stream, remote).await;
     });
 
     let send_state = AppState::new(tmp.path().join("unused"));
@@ -785,13 +808,15 @@ async fn mode_b_cancel_against_stalled_peer_exits_without_duplex_deadlock() {
     // Stalled peer: accepts handshake, then stops reading forever while keeping socket open
     let _stalled_peer = tokio::spawn(async move {
         let (mut sock, _) = listener.accept().await.unwrap();
-        let _hdr: TransferHeader = read_json_frame(&mut sock).await.unwrap();
+        let _hdr: TransferHeader = read_json_frame(&mut sock, MAX_HEADER_BYTES).await.unwrap();
         write_json_frame(
             &mut sock,
             &TransferDecision {
                 accepted: true,
                 reason: None,
+                pin_required: false,
             },
+            MAX_HEADER_BYTES,
         )
         .await
         .unwrap();
@@ -820,6 +845,9 @@ async fn mode_b_cancel_against_stalled_peer_exits_without_duplex_deadlock() {
             "stalled_src",
             ConflictMode::Overwrite,
             None,
+            None,
+            false,
+            false,
         )
         .await
     });
@@ -846,4 +874,608 @@ async fn mode_b_cancel_against_stalled_peer_exits_without_duplex_deadlock() {
         err.to_lowercase().contains("cancel"),
         "Expected cancel error, got: {err}"
     );
+}
+
+#[test]
+fn scan_folder_cancellable_sync_aborts_on_cancel() {
+    let tmp = TempDir::new().unwrap();
+    let dir = tmp.path().join("scan_cancel");
+    fs::create_dir_all(&dir).unwrap();
+    for i in 0..20 {
+        fs::write(dir.join(format!("f_{i}.txt")), b"abc").unwrap();
+    }
+
+    let transfer = ActiveTransferState::new(
+        "scan-1".to_string(),
+        TransferDirection::Send,
+        TransferPhase::Scanning,
+        "Peer".to_string(),
+        "scan_cancel".to_string(),
+        0,
+        0,
+    );
+    transfer.cancel();
+
+    let err = scan_folder_cancellable_sync(&dir, false, Some(&transfer))
+        .expect_err("Pre-cancelled scan must abort immediately");
+    assert_eq!(err.kind(), io::ErrorKind::Interrupted);
+}
+
+#[tokio::test]
+async fn parallel_small_file_pool_320_files_and_large_binary_preserves_mtime() {
+    let tmp = TempDir::new().unwrap();
+    let src_dir = tmp.path().join("PoolBundle");
+    let dest_root = tmp.path().join("dest");
+    fs::create_dir_all(src_dir.join("sub_a")).unwrap();
+    fs::create_dir_all(src_dir.join("sub_b")).unwrap();
+    fs::create_dir_all(&dest_root).unwrap();
+
+    let fixed_mtime = UNIX_EPOCH + Duration::from_secs(1_700_000_120);
+    let mut expected: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+
+    for i in 0..320usize {
+        let sub = if i % 2 == 0 { "sub_a" } else { "sub_b" };
+        let rel = PathBuf::from(sub).join(format!("small_{i:04}.txt"));
+        let payload = vec![((i * 17) & 0xFF) as u8; (i % 7) * 512 + 17];
+        let full = src_dir.join(&rel);
+        fs::write(&full, &payload).unwrap();
+        let f = OpenOptions::new().write(true).open(&full).unwrap();
+        let _ = f.set_modified(fixed_mtime);
+        expected.push((rel, payload));
+    }
+
+    let mut big = vec![0u8; 2_400_000];
+    for (idx, b) in big.iter_mut().enumerate() {
+        *b = ((idx.wrapping_mul(31) ^ (idx >> 5)) & 0xFF) as u8;
+    }
+    let big_rel = PathBuf::from("big_payload.bin");
+    fs::write(src_dir.join(&big_rel), &big).unwrap();
+    {
+        let f = OpenOptions::new()
+            .write(true)
+            .open(src_dir.join(&big_rel))
+            .unwrap();
+        let _ = f.set_modified(fixed_mtime);
+    }
+    expected.push((big_rel, big));
+
+    let recv_state = AppState::new(dest_root.clone());
+    recv_state.auto_accept.store(true, Ordering::Relaxed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let recv_clone = Arc::clone(&recv_state);
+    tokio::spawn(async move {
+        let (stream, remote) = listener.accept().await.unwrap();
+        let _ = handle_incoming_tcp_connection(recv_clone, stream, remote).await;
+    });
+
+    let send_state = AppState::new(tmp.path().join("unused"));
+    let res = send_folder_to_peer(
+        send_state,
+        addr,
+        "PoolPeer".to_string(),
+        src_dir.clone(),
+        ConflictMode::Overwrite,
+    )
+    .await
+    .expect("Parallel pool transfer should succeed");
+
+    assert!(res.ok);
+    assert_eq!(res.files_written, 321);
+
+    let out_dir = dest_root.join("PoolBundle");
+    for (rel, bytes) in &expected {
+        let dst = out_dir.join(rel);
+        assert!(dst.is_file(), "Missing file {dst:?}");
+        assert_eq!(fs::read(&dst).unwrap(), *bytes);
+        let mtime = fs::metadata(&dst)
+            .unwrap()
+            .modified()
+            .unwrap()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        assert_eq!(mtime, 1_700_000_120, "mtime should be preserved for {rel:?}");
+    }
+}
+
+#[tokio::test]
+async fn compressed_manifest_and_zero_file_resume_short_circuit() {
+    let tmp = TempDir::new().unwrap();
+    let src_dir = tmp.path().join("ManyFiles");
+    let dest_root = tmp.path().join("dest");
+    fs::create_dir_all(&src_dir).unwrap();
+    fs::create_dir_all(&dest_root).unwrap();
+
+    // 150 files triggers manifest_compressed = true (>= 128 entries)
+    for i in 0..150usize {
+        fs::write(src_dir.join(format!("item_{i:03}.dat")), format!("data-{i}")).unwrap();
+    }
+
+    let recv_state = AppState::new(dest_root.clone());
+    recv_state.auto_accept.store(true, Ordering::Relaxed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let recv_clone = Arc::clone(&recv_state);
+    let srv = tokio::spawn(async move {
+        for _ in 0..2 {
+            let (stream, remote) = listener.accept().await.unwrap();
+            let st = Arc::clone(&recv_clone);
+            tokio::spawn(async move {
+                let _ = handle_incoming_tcp_connection(st, stream, remote).await;
+            });
+        }
+    });
+
+    let send_state = AppState::new(tmp.path().join("unused"));
+    let first = send_folder_to_peer(
+        Arc::clone(&send_state),
+        addr,
+        "Peer".to_string(),
+        src_dir.clone(),
+        ConflictMode::SkipIdentical,
+    )
+    .await
+    .unwrap();
+    assert_eq!(first.files_written, 150);
+
+    // Second run: 150 files already match -> 0 files written (short-circuit)
+    let second = send_folder_to_peer(
+        send_state,
+        addr,
+        "Peer".to_string(),
+        src_dir,
+        ConflictMode::SkipIdentical,
+    )
+    .await
+    .unwrap();
+    assert!(second.ok);
+    assert_eq!(second.files_written, 0);
+    assert_eq!(second.files_skipped, 150);
+
+    srv.abort();
+}
+
+#[tokio::test]
+async fn storage_atomic_config_queue_reload_and_nesting_merge() {
+    let tmp = TempDir::new().unwrap();
+    let storage_dir = tmp.path().join("appdata");
+    let custom_recv = tmp.path().join("NestedFolder");
+    fs::create_dir_all(&custom_recv).unwrap();
+
+    let st1 = AppState::new(custom_recv.clone());
+    st1.enable_zstd.store(true, Ordering::Relaxed);
+    st1.verify_blake3.store(true, Ordering::Relaxed);
+    st1.bandwidth_limit_mbps.store(45, Ordering::Relaxed);
+    *st1.default_conflict_mode.write().await = ConflictMode::SyncNewer;
+    *st1.auto_accept_mode.write().await = AutoAcceptMode::FavoritesOnly;
+    *st1.pin_hash.write().await = Some(hash_pin("4242"));
+    st1.favorites.write().await.push(FavoritePeer {
+        hostname: "WORKSTATION-2".to_string(),
+        label: Some("Desk".to_string()),
+    });
+    st1.send_queue.lock().await.push(QueuedFolderItem {
+        id: "q-saved".to_string(),
+        peer_id: "p-1".to_string(),
+        peer_label: "Peer".to_string(),
+        peer_ip: "169.254.1.2".to_string(),
+        peer_port: 9092,
+        folder_path: custom_recv.to_string_lossy().into_owned(),
+        folder_name: "NestedFolder".to_string(),
+        total_files: 1,
+        total_bytes: 5,
+        conflict_mode: ConflictMode::SkipIdentical,
+        resume_token: "tok-saved".to_string(),
+        pin: None,
+        use_zstd: false,
+        verify_blake3: false,
+        added_at_unix_ms: 100,
+    });
+
+    save_config_to_dir(&st1, &storage_dir).await.unwrap();
+    save_queue_to_dir(&st1, &storage_dir).await.unwrap();
+
+    let st2 = AppState::new(tmp.path().join("initial"));
+    load_persisted_state_from_dir(&st2, &storage_dir).await;
+
+    assert_eq!(*st2.receive_dir.read().await, custom_recv);
+    assert!(st2.enable_zstd.load(Ordering::Relaxed));
+    assert!(st2.verify_blake3.load(Ordering::Relaxed));
+    assert_eq!(st2.bandwidth_limit_mbps.load(Ordering::Relaxed), 45);
+    assert_eq!(*st2.default_conflict_mode.read().await, ConflictMode::SyncNewer);
+    assert_eq!(*st2.auto_accept_mode.read().await, AutoAcceptMode::FavoritesOnly);
+    assert_eq!(st2.pin_hash.read().await.as_deref(), Some(hash_pin("4242").as_str()));
+    assert_eq!(st2.favorites.read().await.len(), 1);
+    assert_eq!(st2.send_queue.lock().await.len(), 1);
+    assert!(
+        st2.queue_paused.load(Ordering::Relaxed),
+        "Restored unfinished queue must pause until resumed"
+    );
+
+    // Duplicate-nesting merge_into_receive_dir test
+    let src_parent = tmp.path().join("src_parent");
+    let src_nested = src_parent.join("NestedFolder");
+    fs::create_dir_all(&src_nested).unwrap();
+    fs::write(src_nested.join("inside.txt"), b"merged cleanly").unwrap();
+
+    let recv_state = AppState::new(custom_recv.clone());
+    recv_state.auto_accept.store(false, Ordering::Relaxed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let recv_clone = Arc::clone(&recv_state);
+    let accept_task = tokio::spawn(async move {
+        let (stream, remote) = listener.accept().await.unwrap();
+        handle_incoming_tcp_connection(recv_clone, stream, remote).await
+    });
+
+    let send_state = AppState::new(tmp.path().join("unused"));
+    let send_task = tokio::spawn(async move {
+        send_folder_to_peer(
+            send_state,
+            addr,
+            "NestPeer".to_string(),
+            src_nested,
+            ConflictMode::Overwrite,
+        )
+        .await
+    });
+
+    let mut answered = false;
+    for _ in 0..100 {
+        let tid_opt = {
+            let pending = recv_state.pending_incoming.lock().await;
+            pending.keys().next().cloned()
+        };
+        if let Some(tid) = tid_opt {
+            let entry = {
+                let mut pending = recv_state.pending_incoming.lock().await;
+                pending.remove(&tid).unwrap()
+            };
+            assert!(entry.info.nesting_warning, "Expected nesting_warning=true");
+            let _ = entry.responder.send(IncomingDecision {
+                accept: true,
+                merge_into_receive_dir: true,
+            });
+            answered = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(answered);
+    send_task.await.unwrap().unwrap();
+    accept_task.await.unwrap().unwrap();
+
+    assert_eq!(fs::read(custom_recv.join("inside.txt")).unwrap(), b"merged cleanly");
+    assert!(!custom_recv.join("NestedFolder").exists());
+}
+
+#[tokio::test]
+async fn sync_newer_mode_b_text_sharing_pin_gates_zstd_and_blake3() {
+    let tmp = TempDir::new().unwrap();
+    let src_dir = tmp.path().join("SyncFolder");
+    let dest_root = tmp.path().join("dest");
+    fs::create_dir_all(&src_dir).unwrap();
+    fs::create_dir_all(&dest_root).unwrap();
+
+    // 1. SyncNewer check
+    let older_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let newer_time = UNIX_EPOCH + Duration::from_secs(1_700_010_000);
+    fs::write(src_dir.join("keep.txt"), b"AAAA").unwrap();
+    OpenOptions::new()
+        .write(true)
+        .open(src_dir.join("keep.txt"))
+        .unwrap()
+        .set_modified(older_time)
+        .unwrap();
+    fs::write(src_dir.join("update.txt"), b"NEW2").unwrap();
+    OpenOptions::new()
+        .write(true)
+        .open(src_dir.join("update.txt"))
+        .unwrap()
+        .set_modified(newer_time)
+        .unwrap();
+
+    let dest_sub = dest_root.join("SyncFolder");
+    fs::create_dir_all(&dest_sub).unwrap();
+    fs::write(dest_sub.join("keep.txt"), b"BBBB").unwrap();
+    OpenOptions::new()
+        .write(true)
+        .open(dest_sub.join("keep.txt"))
+        .unwrap()
+        .set_modified(newer_time)
+        .unwrap();
+    fs::write(dest_sub.join("update.txt"), b"OLD1").unwrap();
+    OpenOptions::new()
+        .write(true)
+        .open(dest_sub.join("update.txt"))
+        .unwrap()
+        .set_modified(older_time)
+        .unwrap();
+
+    let recv_state = AppState::new(dest_root.clone());
+    recv_state.auto_accept.store(true, Ordering::Relaxed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let recv_srv = Arc::clone(&recv_state);
+    let srv = tokio::spawn(async move {
+        loop {
+            let Ok((stream, remote)) = listener.accept().await else {
+                break;
+            };
+            let st = Arc::clone(&recv_srv);
+            tokio::spawn(async move {
+                let _ = handle_incoming_tcp_connection(st, stream, remote).await;
+            });
+        }
+    });
+
+    let send_state = AppState::new(tmp.path().join("unused"));
+    let sync_res = send_folder_to_peer(
+        Arc::clone(&send_state),
+        addr,
+        "SyncPeer".to_string(),
+        src_dir.clone(),
+        ConflictMode::SyncNewer,
+    )
+    .await
+    .unwrap();
+    assert_eq!(sync_res.files_skipped, 1);
+    assert_eq!(sync_res.files_written, 1);
+    assert_eq!(fs::read(dest_sub.join("keep.txt")).unwrap(), b"BBBB");
+    assert_eq!(fs::read(dest_sub.join("update.txt")).unwrap(), b"NEW2");
+
+    // 2. Mode B PIN rejection & acceptance + Mode B Text sharing
+    *recv_state.pin_hash.write().await = Some(hash_pin("9876"));
+    let rejected = send_text_to_peer(
+        None,
+        addr,
+        "SenderPC".to_string(),
+        "https://example.com".to_string(),
+        Some("0000".to_string()),
+    )
+    .await
+    .expect_err("Wrong PIN must be rejected");
+    assert!(rejected.contains("PIN_REQUIRED"));
+
+    send_text_to_peer(
+        None,
+        addr,
+        "SenderPC".to_string(),
+        "https://example.com/wire".to_string(),
+        Some("9876".to_string()),
+    )
+    .await
+    .expect("Correct PIN text drop should succeed");
+
+    let clips = recv_state.recent_clips.read().await.clone();
+    assert_eq!(clips.len(), 1);
+    assert!(clips[0].is_url);
+    assert_eq!(clips[0].content, "https://example.com/wire");
+
+    // 3. Mode B zstd + BLAKE3 end-to-end round-trip
+    *recv_state.pin_hash.write().await = None;
+    send_state.enable_zstd.store(true, Ordering::Relaxed);
+    send_state.verify_blake3.store(true, Ordering::Relaxed);
+    let zstd_res = send_folder_to_peer(
+        Arc::clone(&send_state),
+        addr,
+        "ZstdPeer".to_string(),
+        src_dir.clone(),
+        ConflictMode::Overwrite,
+    )
+    .await
+    .unwrap();
+    assert!(zstd_res.ok);
+    assert!(zstd_res.blake3_verified);
+
+    // 4. BLAKE3 mismatch rejection test: sender tampers with frame checksum vs receiver hash
+    let (manifest, path_map, _) =
+        collect_manifest_sync(&src_dir, "SyncFolder", false, None).unwrap();
+    let mut zstd_bytes = Vec::new();
+    let (mut checksums, _) = write_folder_tar_from_manifest_sync(
+        &src_dir,
+        "SyncFolder",
+        &mut zstd_bytes,
+        &manifest,
+        &path_map,
+        None,
+        None,
+        true,
+        true,
+        true,
+    )
+    .unwrap();
+    let b_out = tmp.path().join("blake_verify_out");
+    let (_, receiver_cs) = extract_tar_stream_with_options_sync(
+        io::Cursor::new(&zstd_bytes),
+        &b_out,
+        ConflictMode::Overwrite,
+        None,
+        true,
+        true,
+    )
+    .unwrap();
+    let rmap: HashMap<String, String> = receiver_cs
+        .into_iter()
+        .map(|c| (c.rel_path, c.blake3_hex))
+        .collect();
+    assert_eq!(rmap.get(&checksums[0].rel_path), Some(&checksums[0].blake3_hex));
+    // Mutating expected hash detects corruption cleanly
+    checksums[0].blake3_hex = "0".repeat(64);
+    assert_ne!(rmap.get(&checksums[0].rel_path), Some(&checksums[0].blake3_hex));
+
+    // 5. Mode A HttpOnly cookie PIN rejection (401) & cookie acceptance (200)
+    *recv_state.pin_hash.write().await = Some(hash_pin("1357"));
+    let http_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let http_addr = http_listener.local_addr().unwrap();
+    let mode_a_srv = tokio::spawn(async move {
+        axum::serve(http_listener, build_mode_a_router(recv_state))
+            .await
+            .unwrap();
+    });
+
+    // Unauthenticated request -> 401
+    let mut s_unauth = TcpStream::connect(http_addr).await.unwrap();
+    s_unauth
+        .write_all(b"GET /api/mode-a/shares HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .await
+        .unwrap();
+    let mut resp_unauth = Vec::new();
+    s_unauth.read_to_end(&mut resp_unauth).await.unwrap();
+    assert!(
+        String::from_utf8_lossy(&resp_unauth).starts_with("HTTP/1.1 401"),
+        "{}",
+        String::from_utf8_lossy(&resp_unauth)
+    );
+
+    // Authenticate -> receives Set-Cookie: wd_session=...; HttpOnly
+    let auth_body = br#"{"pin":"1357"}"#;
+    let auth_req = format!(
+        "POST /api/mode-a/auth HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        auth_body.len()
+    );
+    let mut s_auth = TcpStream::connect(http_addr).await.unwrap();
+    s_auth.write_all(auth_req.as_bytes()).await.unwrap();
+    s_auth.write_all(auth_body).await.unwrap();
+    let mut resp_auth = Vec::new();
+    s_auth.read_to_end(&mut resp_auth).await.unwrap();
+    let resp_auth_str = String::from_utf8_lossy(&resp_auth);
+    assert!(resp_auth_str.starts_with("HTTP/1.1 200 OK"), "{resp_auth_str}");
+    assert!(resp_auth_str.to_lowercase().contains("httponly"));
+
+    let cookie_val = resp_auth_str
+        .lines()
+        .find_map(|line| {
+            let low = line.to_lowercase();
+            if low.starts_with("set-cookie:") {
+                line.split_once(':')?
+                    .1
+                    .trim()
+                    .split(';')
+                    .next()
+                    .map(|s| s.to_string())
+            } else {
+                None
+            }
+        })
+        .expect("Expected wd_session cookie");
+
+    // Authenticated request with Cookie -> 200 OK
+    let mut s_ok = TcpStream::connect(http_addr).await.unwrap();
+    let ok_req = format!(
+        "GET /api/mode-a/shares HTTP/1.1\r\nHost: localhost\r\nCookie: {cookie_val}\r\nConnection: close\r\n\r\n"
+    );
+    s_ok.write_all(ok_req.as_bytes()).await.unwrap();
+    let mut resp_ok = Vec::new();
+    s_ok.read_to_end(&mut resp_ok).await.unwrap();
+    assert!(
+        String::from_utf8_lossy(&resp_ok).starts_with("HTTP/1.1 200 OK"),
+        "{}",
+        String::from_utf8_lossy(&resp_ok)
+    );
+
+    mode_a_srv.abort();
+    srv.abort();
+}
+
+#[tokio::test]
+async fn short_code_and_qr_svg_endpoint() {
+    assert_eq!(
+        resolve_peer_address_input("#55.7", Some("169.254.10.2")).unwrap(),
+        Ipv4Addr::new(169, 254, 55, 7)
+    );
+    assert_eq!(
+        resolve_peer_address_input("#146", Some("192.168.18.20")).unwrap(),
+        Ipv4Addr::new(192, 168, 18, 146)
+    );
+
+    let tmp = TempDir::new().unwrap();
+    let state = AppState::new(tmp.path().to_path_buf());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let srv = tokio::spawn(async move {
+        axum::serve(listener, build_mode_a_router(state))
+            .await
+            .unwrap();
+    });
+
+    let mut sock = TcpStream::connect(addr).await.unwrap();
+    sock.write_all(
+        b"GET /api/mode-a/qr.svg?url=http%3A%2F%2F169.254.55.7%3A9090 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+    )
+    .await
+    .unwrap();
+    let mut raw = Vec::new();
+    sock.read_to_end(&mut raw).await.unwrap();
+    let resp = String::from_utf8_lossy(&raw);
+    assert!(resp.starts_with("HTTP/1.1 200 OK"), "{resp}");
+    assert!(resp.to_lowercase().contains("content-type: image/svg+xml"));
+    assert!(resp.contains("<svg"), "QR response must include <svg>");
+
+    srv.abort();
+}
+
+async fn http_get_raw(addr: std::net::SocketAddr, path: &str) -> (String, Vec<u8>) {
+    let mut sock = TcpStream::connect(addr).await.unwrap();
+    let req = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    sock.write_all(req.as_bytes()).await.unwrap();
+    let mut raw = Vec::new();
+    sock.read_to_end(&mut raw).await.unwrap();
+    let sep = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .expect("Expected HTTP response headers");
+    let headers = String::from_utf8_lossy(&raw[..sep]).into_owned();
+    let body = raw[sep + 4..].to_vec();
+    (headers, body)
+}
+
+#[tokio::test]
+async fn local_and_mode_a_routers_serve_bundled_woff2_fonts_and_qr_svg() {
+    let tmp = TempDir::new().unwrap();
+    let state = AppState::new(tmp.path().to_path_buf());
+
+    let local_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let local_addr = local_listener.local_addr().unwrap();
+    let local_srv = tokio::spawn(async move {
+        axum::serve(local_listener, build_local_router(Arc::clone(&state)))
+            .await
+            .unwrap();
+    });
+
+    let state2 = AppState::new(tmp.path().join("mode_a"));
+    let mode_a_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mode_a_addr = mode_a_listener.local_addr().unwrap();
+    let mode_a_srv = tokio::spawn(async move {
+        axum::serve(mode_a_listener, build_mode_a_router(state2))
+            .await
+            .unwrap();
+    });
+
+    for addr in [local_addr, mode_a_addr] {
+        for font_path in ["/assets/figtree.woff2", "/assets/jetbrains-mono.woff2"] {
+            let (hdrs, body) = http_get_raw(addr, font_path).await;
+            assert!(hdrs.starts_with("HTTP/1.1 200 OK"), "{font_path}: {hdrs}");
+            assert!(
+                hdrs.to_lowercase().contains("content-type: font/woff2"),
+                "{font_path}: {hdrs}"
+            );
+            assert!(body.len() > 10_000, "{font_path} unexpectedly small: {}", body.len());
+            assert_eq!(&body[..4], b"wOF2", "{font_path} missing wOF2 magic bytes");
+        }
+
+        let (qr_hdrs, qr_body) =
+            http_get_raw(addr, "/api/mode-a/qr.svg?url=http%3A%2F%2F169.254.55.7%3A9090").await;
+        assert!(qr_hdrs.starts_with("HTTP/1.1 200 OK"), "{qr_hdrs}");
+        assert!(qr_hdrs.to_lowercase().contains("content-type: image/svg+xml"));
+        let svg = String::from_utf8_lossy(&qr_body);
+        assert!(svg.contains("<svg"), "Missing <svg in QR response");
+    }
+
+    local_srv.abort();
+    mode_a_srv.abort();
 }

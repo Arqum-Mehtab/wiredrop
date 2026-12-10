@@ -5,9 +5,9 @@ edition = "2021"
 description = "Portable Windows direct-Ethernet folder transfer utility"
 
 [dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "fs", "macros", "sync", "time", "signal"] }
-axum = { version = "0.8", features = ["multipart"] }
-tower-http = { version = "0.6", features = ["cors"] }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs", "signal"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "multipart", "query", "tokio"] }
+tower-http = { version = "0.6", default-features = false, features = ["cors"] }
 tokio-util = { version = "0.7", features = ["io", "io-util"] }
 futures-core = "0.3"
 tar = "0.4"
@@ -17,14 +17,29 @@ serde_json = "1"
 percent-encoding = "2"
 rfd = "0.17"
 socket2 = "0.6"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+zstd = { version = "0.14", default-features = false }
+blake3 = "1.8"
 
 [dev-dependencies]
 sha2 = "0.10"
 tempfile = "3"
 
 [profile.release]
-opt-level = 3
-lto = "thin"
+opt-level = "z"
+lto = "fat"
 codegen-units = 1
-strip = true
+strip = "symbols"
 panic = "abort"
+
+[profile.release.package.blake3]
+opt-level = 3
+
+[profile.release.package.zstd-sys]
+opt-level = 3
+
+[profile.release.package.zstd-safe]
+opt-level = 3
+
+[profile.release.package.tar]
+opt-level = 3

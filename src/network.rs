@@ -1,5 +1,5 @@
 use crate::protocol::{
-    AppState, DiscoveryBeacon, NetworkInterfaceInfo, NetworkStatus, PeerInfo,
+    AppState, CachedAdapterMeta, DiscoveryBeacon, NetworkInterfaceInfo, NetworkStatus, PeerInfo,
     DISCOVERY_INTERVAL_SECS, PEER_TIMEOUT_SECS, now_unix_ms, now_unix_secs,
 };
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::net::UdpSocket;
+use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::watch;
 
 #[cfg(windows)]
@@ -26,6 +26,8 @@ pub struct RawInterfaceCandidate {
     pub net_type: Option<String>,
     pub media: Option<String>,
     pub is_virtual_meta: Option<bool>,
+    pub link_speed_label: Option<String>,
+    pub link_speed_bps: Option<u64>,
 }
 
 fn is_wifi_hint(name_or_desc_lower: &str) -> bool {
@@ -72,6 +74,59 @@ pub fn is_private_rfc1918(ip: Ipv4Addr) -> bool {
         || (o[0] == 192 && o[1] == 168)
 }
 
+pub fn compute_short_code(ip: &str) -> Option<String> {
+    let parsed: Ipv4Addr = ip.parse().ok()?;
+    let o = parsed.octets();
+    if is_apipa_ipv4(parsed) {
+        Some(format!("#{}.{}", o[2], o[3]))
+    } else {
+        Some(format!("#{}", o[3]))
+    }
+}
+
+/// Resolve a full IPv4 (`169.254.55.7`), `#a.b` (`/16` APIPA short code), or `#b` (`/24` short code)
+/// into an IPv4 address.
+pub fn resolve_peer_address_input(
+    raw: &str,
+    local_selected_ip: Option<&str>,
+) -> Result<Ipv4Addr, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Enter a valid IPv4 address or #code".to_string());
+    }
+    if let Some(code) = trimmed.strip_prefix('#') {
+        let parts: Vec<&str> = code.split('.').collect();
+        match parts.as_slice() {
+            [a_str, b_str] => {
+                let a: u8 = a_str
+                    .trim()
+                    .parse()
+                    .map_err(|_| "Invalid #a.b code".to_string())?;
+                let b: u8 = b_str
+                    .trim()
+                    .parse()
+                    .map_err(|_| "Invalid #a.b code".to_string())?;
+                return Ok(Ipv4Addr::new(169, 254, a, b));
+            }
+            [b_str] => {
+                let b: u8 = b_str
+                    .trim()
+                    .parse()
+                    .map_err(|_| "Invalid #b code".to_string())?;
+                if let Some(local_ip) = local_selected_ip.and_then(|s| s.parse::<Ipv4Addr>().ok()) {
+                    let o = local_ip.octets();
+                    return Ok(Ipv4Addr::new(o[0], o[1], o[2], b));
+                }
+                return Ok(Ipv4Addr::new(169, 254, 0, b));
+            }
+            _ => return Err("Use #a.b (169.254.a.b) or #b (same subnet)".to_string()),
+        }
+    }
+    trimmed
+        .parse::<Ipv4Addr>()
+        .map_err(|_| "Enter a valid IPv4 address or #code".to_string())
+}
+
 /// Classify and strictly prioritize non-loopback IPv4 interfaces:
 /// Priority 1: Any `169.254.0.0/16` IPv4 interface ("Direct Ethernet"), regardless of adapter name.
 /// Priority 2: Physical wired Ethernet with RFC1918 private LAN IP ("LAN").
@@ -86,7 +141,6 @@ pub fn classify_and_prioritize_interfaces(
         if cand.ip.is_loopback() || cand.ip.is_unspecified() {
             continue;
         }
-        // Prefer candidate with richer Windows adapter metadata
         match by_ip.get(&cand.ip) {
             Some(existing) if existing.net_type.is_some() && cand.net_type.is_none() => {}
             _ => {
@@ -107,7 +161,6 @@ pub fn classify_and_prioritize_interfaces(
         });
 
         let (interface_type, is_ethernet, is_wifi, is_virtual) = if is_apipa {
-            // Detect 169.254.x.x purely by IPv4 address first, never by adapter name!
             ("Direct Ethernet".to_string(), true, false, false)
         } else {
             let combined_lower = format!(
@@ -158,6 +211,8 @@ pub fn classify_and_prioritize_interfaces(
             is_ethernet,
             is_wifi,
             is_virtual,
+            link_speed_label: cand.link_speed_label,
+            link_speed_bps: cand.link_speed_bps,
         });
     }
 
@@ -195,6 +250,8 @@ struct WinNetIfaceJson {
     #[serde(rename = "virtual")]
     is_virtual: Option<bool>,
     dad: Option<String>,
+    link_speed_label: Option<String>,
+    link_speed_bps: Option<u64>,
 }
 
 #[cfg(windows)]
@@ -209,6 +266,8 @@ $items = @(
     $na = if ($idx -ne $null -and $adapters.ContainsKey([int]$idx)) { $adapters[[int]$idx] } else { $null }
     $isVirtual = if ($na) { [bool]$na.Virtual } else { $false }
     $media = if ($na) { "$($na.MediaType)|$($na.PhysicalMediaType)" } else { "$($_.NetworkInterfaceType)" }
+    $linkLabel = if ($na -and $na.LinkSpeed) { "$($na.LinkSpeed)" } else { $null }
+    $linkBps = if ($na -and $na.ReceiveLinkSpeed) { [int64]$na.ReceiveLinkSpeed } else { 0 }
     foreach ($u in $ipProps.UnicastAddresses) {
       if ($u.Address.AddressFamily -ne 'InterNetwork') { continue }
       $ip = $u.Address.ToString()
@@ -222,6 +281,8 @@ $items = @(
         media = $media
         virtual = $isVirtual
         dad = "$($u.DuplicateAddressDetectionState)"
+        link_speed_label = $linkLabel
+        link_speed_bps = $linkBps
       }
     }
   }
@@ -266,6 +327,7 @@ ConvertTo-Json -InputObject $items -Compress"#;
                     Ipv4Addr::new(255, 255, 255, 0)
                 }
             });
+        let bps = item.link_speed_bps.filter(|&b| b > 0);
         out.push(RawInterfaceCandidate {
             name: item.name,
             description: item.description.unwrap_or_default(),
@@ -275,22 +337,15 @@ ConvertTo-Json -InputObject $items -Compress"#;
             net_type: item.net_type,
             media: item.media,
             is_virtual_meta: item.is_virtual,
+            link_speed_label: item.link_speed_label,
+            link_speed_bps: bps,
         });
     }
     out
 }
 
-pub fn enumerate_ipv4_interfaces_with_metadata(include_os_meta: bool) -> Vec<NetworkInterfaceInfo> {
+pub fn enumerate_if_addrs_only() -> Vec<RawInterfaceCandidate> {
     let mut candidates = Vec::new();
-
-    #[cfg(windows)]
-    if include_os_meta {
-        candidates.extend(enumerate_windows_net_candidates());
-    }
-
-    #[cfg(not(windows))]
-    let _ = include_os_meta;
-
     if let Ok(ifaces) = if_addrs::get_if_addrs() {
         for iface in ifaces {
             if iface.is_loopback() {
@@ -309,11 +364,27 @@ pub fn enumerate_ipv4_interfaces_with_metadata(include_os_meta: bool) -> Vec<Net
                     net_type: None,
                     media: None,
                     is_virtual_meta: None,
+                    link_speed_label: None,
+                    link_speed_bps: None,
                 });
             }
         }
     }
+    candidates
+}
 
+pub fn enumerate_ipv4_interfaces_with_metadata(include_os_meta: bool) -> Vec<NetworkInterfaceInfo> {
+    let mut candidates = Vec::new();
+
+    #[cfg(windows)]
+    if include_os_meta {
+        candidates.extend(enumerate_windows_net_candidates());
+    }
+
+    #[cfg(not(windows))]
+    let _ = include_os_meta;
+
+    candidates.extend(enumerate_if_addrs_only());
     classify_and_prioritize_interfaces(candidates)
 }
 
@@ -453,7 +524,6 @@ pub fn upsert_discovered_peer(
         let not_expired =
             now_ms.saturating_sub(existing.last_seen_unix_ms) <= PEER_TIMEOUT_SECS * 1000;
         if not_expired && existing.is_apipa && !is_apipa {
-            // Keep the active 169.254.x.x Direct Ethernet address instead of downgrading to Wi-Fi
             return;
         }
     }
@@ -477,6 +547,10 @@ pub fn upsert_discovered_peer(
             auto_accept: beacon.auto_accept,
             manual: false,
             last_seen_unix_ms: now_ms,
+            link_speed_label: beacon.link_speed_label,
+            link_speed_bps: beacon.link_speed_bps,
+            pin_enabled: beacon.pin_enabled,
+            is_favorite: false,
         },
     );
 }
@@ -562,6 +636,7 @@ if (-not (Get-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -ErrorAction Sile
 
     if let Err(err) = res {
         *state.auto_fix_last_error.lock().await = Some(err.clone());
+        state.notify_ui();
         return Err(err);
     }
 
@@ -572,6 +647,7 @@ if (-not (Get-NetFirewallRule -DisplayName 'WireDrop UDP 9091' -ErrorAction Sile
         *state.auto_fix_last_error.lock().await =
             Some("Firewall rules still not detected after setup".to_string());
     }
+    state.notify_ui();
     Ok(status)
 }
 
@@ -658,25 +734,84 @@ pub async fn maybe_run_startup_autofix(state: &Arc<AppState>) {
 
 pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> NetworkStatus {
     let interfaces = if check_fw {
-        tokio::task::spawn_blocking(|| enumerate_ipv4_interfaces_with_metadata(true))
+        #[cfg(windows)]
+        let win_cands = tokio::task::spawn_blocking(enumerate_windows_net_candidates)
             .await
-            .unwrap_or_else(|_| enumerate_ipv4_interfaces())
+            .unwrap_or_default();
+        #[cfg(not(windows))]
+        let win_cands: Vec<RawInterfaceCandidate> = Vec::new();
+
+        {
+            let mut cache = state.cached_win_adapters.write().await;
+            cache.clear();
+            for c in &win_cands {
+                cache.insert(
+                    c.ip.to_string(),
+                    CachedAdapterMeta {
+                        name: c.name.clone(),
+                        description: c.description.clone(),
+                        net_type: c.net_type.clone(),
+                        media: c.media.clone(),
+                        is_virtual: c.is_virtual_meta,
+                        link_speed_label: c.link_speed_label.clone(),
+                        link_speed_bps: c.link_speed_bps,
+                    },
+                );
+            }
+        }
+
+        let mut all_cands = win_cands;
+        all_cands.extend(enumerate_if_addrs_only());
+        classify_and_prioritize_interfaces(all_cands)
     } else {
+        // Pure-Rust <0.2ms poll enriched from cached Windows adapter metadata
+        let cache = state.cached_win_adapters.read().await.clone();
+        let mut cands = enumerate_if_addrs_only();
+        for c in &mut cands {
+            if let Some(meta) = cache.get(&c.ip.to_string()) {
+                c.name = meta.name.clone();
+                c.description = meta.description.clone();
+                c.net_type = meta.net_type.clone();
+                c.media = meta.media.clone();
+                c.is_virtual_meta = meta.is_virtual;
+                c.link_speed_label = meta.link_speed_label.clone();
+                c.link_speed_bps = meta.link_speed_bps;
+            }
+        }
+        // Keep any cached Windows APIPA/Ethernet entries if if_addrs omitted them
         let prev = state.network_status.read().await;
-        if !prev.interfaces.is_empty() {
-            let fresh = enumerate_ipv4_interfaces();
-            let mut merged = prev.interfaces.clone();
-            for item in fresh {
-                if !merged.iter().any(|m| m.ip == item.ip) {
-                    merged.push(item);
+        for old in &prev.interfaces {
+            if let Ok(ip_parsed) = old.ip.parse::<Ipv4Addr>() {
+                if !cands.iter().any(|c| c.ip == ip_parsed) && cache.contains_key(&old.ip) {
+                    let netmask = old
+                        .netmask
+                        .parse::<Ipv4Addr>()
+                        .unwrap_or(Ipv4Addr::new(255, 255, 0, 0));
+                    let meta = cache.get(&old.ip);
+                    cands.push(RawInterfaceCandidate {
+                        name: old.name.clone(),
+                        description: old.description.clone(),
+                        ip: ip_parsed,
+                        netmask,
+                        broadcast: old.broadcast.parse::<Ipv4Addr>().ok(),
+                        net_type: meta.and_then(|m| m.net_type.clone()),
+                        media: meta.and_then(|m| m.media.clone()),
+                        is_virtual_meta: meta.and_then(|m| m.is_virtual),
+                        link_speed_label: old.link_speed_label.clone(),
+                        link_speed_bps: old.link_speed_bps,
+                    });
                 }
             }
-            sort_interfaces(&mut merged);
-            merged
-        } else {
-            enumerate_ipv4_interfaces()
         }
+        classify_and_prioritize_interfaces(cands)
     };
+
+    // Update cached IPv4 set snapshot
+    {
+        let mut ips: Vec<String> = interfaces.iter().map(|i| i.ip.clone()).collect();
+        ips.sort();
+        *state.last_ipv4_set.write().await = ips;
+    }
 
     let preferred_ip = state.preferred_interface_ip.read().await.clone();
     let best = if let Some(ref pref) = preferred_ip {
@@ -699,8 +834,22 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
     let selected_ip = best.as_ref().map(|i| i.ip.clone());
     let selected_interface = best.as_ref().map(|i| i.name.clone());
     let is_apipa = best.as_ref().map(|i| i.is_apipa).unwrap_or(false);
+    let link_speed_label = best.as_ref().and_then(|i| i.link_speed_label.clone());
+    let link_speed_bps = best.as_ref().and_then(|i| i.link_speed_bps);
+    let link_speed_capped_100m = best
+        .as_ref()
+        .map(|b| {
+            b.is_ethernet
+                && !b.is_virtual
+                && b.link_speed_bps
+                    .map(|bps| bps > 0 && bps <= 100_000_000)
+                    .unwrap_or(false)
+        })
+        .unwrap_or(false);
+    let short_code = selected_ip.as_deref().and_then(compute_short_code);
 
     let (eth_private, fw_present) = if check_fw {
+        *state.last_ps_check_at.lock().await = Some(Instant::now());
         let iface_clone = selected_interface.clone();
         tokio::task::spawn_blocking(move || {
             check_windows_profile_and_firewall(iface_clone.as_deref())
@@ -745,31 +894,12 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         )
     } else if wifi_only {
         let ip_str = selected_ip.as_deref().unwrap_or("Wi-Fi");
-        (
-            false,
-            "amber".to_string(),
-            format!("Wi-Fi Only • {ip_str}"),
-        )
+        (false, "amber".to_string(), format!("Wi-Fi Only • {ip_str}"))
     } else if is_apipa {
         let ip_str = selected_ip.as_deref().unwrap_or("169.254.x.x");
-        // Treat network ready as soon as both inbound -Profile Any firewall rules exist,
-        // even if Windows leaves the Unidentified Network category on Public.
         match fw_present {
-            Some(true) => (
-                true,
-                "green".to_string(),
-                format!("Wired • {ip_str}"),
-            ),
-            Some(false) => (
-                false,
-                "amber".to_string(),
-                format!("Fix • {ip_str}"),
-            ),
-            None => (
-                true,
-                "green".to_string(),
-                format!("Wired • {ip_str}"),
-            ),
+            Some(true) | None => (true, "green".to_string(), format!("Wired • {ip_str}")),
+            Some(false) => (false, "amber".to_string(), format!("Fix • {ip_str}")),
         }
     } else {
         let ip_str = selected_ip.as_deref().unwrap_or("LAN");
@@ -779,13 +909,8 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
             "Wired LAN"
         };
         match fw_present {
-            Some(true) => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
-            Some(false) => (
-                false,
-                "amber".to_string(),
-                format!("Fix • {ip_str}"),
-            ),
-            None => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
+            Some(true) | None => (true, "green".to_string(), format!("{prefix} • {ip_str}")),
+            Some(false) => (false, "amber".to_string(), format!("Fix • {ip_str}")),
         }
     };
 
@@ -803,6 +928,10 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
         status_level,
         status_label,
         discovery_error,
+        link_speed_label,
+        link_speed_bps,
+        link_speed_capped_100m,
+        short_code,
         interfaces,
     };
 
@@ -818,6 +947,35 @@ pub async fn refresh_network_status(state: &Arc<AppState>, check_fw: bool) -> Ne
     status
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ProbeResult {
+    pub reachable: bool,
+    pub rtt_ms: Option<u64>,
+    pub error: Option<String>,
+}
+
+pub async fn probe_peer_reachability(ip: IpAddr, port: u16) -> ProbeResult {
+    let start = Instant::now();
+    let addr = SocketAddr::new(ip, port);
+    match tokio::time::timeout(Duration::from_millis(1500), TcpStream::connect(addr)).await {
+        Ok(Ok(_stream)) => ProbeResult {
+            reachable: true,
+            rtt_ms: Some(start.elapsed().as_millis() as u64),
+            error: None,
+        },
+        Ok(Err(e)) => ProbeResult {
+            reachable: false,
+            rtt_ms: None,
+            error: Some(e.to_string()),
+        },
+        Err(_) => ProbeResult {
+            reachable: false,
+            rtt_ms: None,
+            error: Some("Timed out (1.5s)".to_string()),
+        },
+    }
+}
+
 async fn send_discovery_beacons(state: &Arc<AppState>) {
     let status = state.network_status.read().await.clone();
     let Some(ref primary_ip) = status.selected_ip else {
@@ -827,6 +985,7 @@ async fn send_discovery_beacons(state: &Arc<AppState>) {
         .selected_interface
         .clone()
         .unwrap_or_else(|| "Direct Wire".to_string());
+    let pin_enabled = state.pin_hash.read().await.is_some();
 
     let beacon = DiscoveryBeacon {
         instance_id: state.instance_id.clone(),
@@ -838,6 +997,9 @@ async fn send_discovery_beacons(state: &Arc<AppState>) {
         is_apipa: status.is_apipa,
         auto_accept: state.auto_accept.load(Ordering::Relaxed),
         version: env!("CARGO_PKG_VERSION").to_string(),
+        link_speed_label: status.link_speed_label.clone(),
+        link_speed_bps: status.link_speed_bps,
+        pin_enabled,
     };
 
     let Ok(payload) = serde_json::to_vec(&beacon) else {
@@ -885,12 +1047,12 @@ pub async fn run_discovery_service(state: Arc<AppState>, mut shutdown_rx: watch:
         Err(e) => {
             let msg = format!("UDP {} bind failed: {e}", state.discovery_port);
             eprintln!("WireDrop discovery error: {msg}");
+            state.log_diag(format!("Discovery error: {msg}")).await;
             *state.discovery_error.write().await = Some(msg);
             None
         }
     };
 
-    let mut last_full_check: Option<Instant> = None;
     let mut tick = tokio::time::interval(Duration::from_secs(DISCOVERY_INTERVAL_SECS));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
@@ -904,20 +1066,41 @@ pub async fn run_discovery_service(state: Arc<AppState>, mut shutdown_rx: watch:
                 }
             }
             _ = tick.tick() => {
-                let should_check_full = last_full_check
-                    .map(|t| t.elapsed() >= Duration::from_secs(6))
-                    .unwrap_or(true);
-                if should_check_full {
-                    last_full_check = Some(Instant::now());
-                }
-                refresh_network_status(&state, should_check_full).await;
+                let any_active = !state.active_transfers.read().await.is_empty();
+                let should_check_ps = if any_active {
+                    false
+                } else {
+                    let last_ps = *state.last_ps_check_at.lock().await;
+                    let fw_ok = state.network_status.read().await.firewall_rules_present == Some(true);
+                    let mut raw_ips: Vec<String> = enumerate_if_addrs_only()
+                        .into_iter()
+                        .map(|c| c.ip.to_string())
+                        .collect();
+                    raw_ips.sort();
+                    raw_ips.dedup();
+                    let ips_changed = raw_ips != *state.last_ipv4_set.read().await;
+                    let stale_fw = !fw_ok
+                        && last_ps
+                            .map(|t| t.elapsed() >= Duration::from_secs(30))
+                            .unwrap_or(true);
+                    last_ps.is_none() || ips_changed || stale_fw
+                };
+
+                refresh_network_status(&state, should_check_ps).await;
                 send_discovery_beacons(&state).await;
 
                 let now = now_unix_ms();
-                let mut peers = state.peers.write().await;
-                peers.retain(|_, p| {
-                    p.manual || now.saturating_sub(p.last_seen_unix_ms) <= PEER_TIMEOUT_SECS * 1000
-                });
+                let changed = {
+                    let mut peers = state.peers.write().await;
+                    let before = peers.len();
+                    peers.retain(|_, p| {
+                        p.manual || now.saturating_sub(p.last_seen_unix_ms) <= PEER_TIMEOUT_SECS * 1000
+                    });
+                    peers.len() != before
+                };
+                if changed {
+                    state.notify_ui();
+                }
             }
             res = async {
                 match recv_socket {
@@ -927,14 +1110,22 @@ pub async fn run_discovery_service(state: Arc<AppState>, mut shutdown_rx: watch:
             } => {
                 if let Ok((len, src_addr)) = res {
                     if let Ok(beacon) = serde_json::from_slice::<DiscoveryBeacon>(&recv_buf[..len]) {
-                        let mut peers = state.peers.write().await;
-                        upsert_discovered_peer(
-                            &mut peers,
-                            &state.hostname,
-                            beacon,
-                            Some(src_addr.ip()),
-                            now_unix_ms(),
-                        );
+                        let is_new_or_changed = {
+                            let mut peers = state.peers.write().await;
+                            let key = beacon.hostname.trim().to_uppercase();
+                            let prev_ip = peers.get(&key).map(|p| p.ip.clone());
+                            upsert_discovered_peer(
+                                &mut peers,
+                                &state.hostname,
+                                beacon,
+                                Some(src_addr.ip()),
+                                now_unix_ms(),
+                            );
+                            peers.get(&key).map(|p| p.ip.clone()) != prev_ip
+                        };
+                        if is_new_or_changed {
+                            state.notify_ui();
+                        }
                     }
                 }
             }
@@ -958,6 +1149,8 @@ mod tests {
                 net_type: Some("Wireless80211".to_string()),
                 media: Some("Native 802.11".to_string()),
                 is_virtual_meta: Some(false),
+                link_speed_label: None,
+                link_speed_bps: None,
             },
             RawInterfaceCandidate {
                 name: "{GUID-1234}".to_string(),
@@ -968,6 +1161,8 @@ mod tests {
                 net_type: None,
                 media: None,
                 is_virtual_meta: None,
+                link_speed_label: None,
+                link_speed_bps: None,
             },
         ];
 
@@ -997,6 +1192,8 @@ mod tests {
                 net_type: Some("Wireless80211".to_string()),
                 media: None,
                 is_virtual_meta: Some(false),
+                link_speed_label: None,
+                link_speed_bps: None,
             },
             RawInterfaceCandidate {
                 name: "{ADAPTER-LOCALIZED}".to_string(),
@@ -1007,6 +1204,8 @@ mod tests {
                 net_type: Some("Ethernet".to_string()),
                 media: Some("802.3".to_string()),
                 is_virtual_meta: Some(false),
+                link_speed_label: Some("1 Gbps".to_string()),
+                link_speed_bps: Some(1_000_000_000),
             },
         ];
 
@@ -1022,7 +1221,6 @@ mod tests {
         let mut peers = HashMap::new();
         let now = 1_000_000u64;
 
-        // 1. First beacon arrives over Wi-Fi
         upsert_discovered_peer(
             &mut peers,
             "LOCAL-PC",
@@ -1036,11 +1234,13 @@ mod tests {
                 is_apipa: false,
                 auto_accept: false,
                 version: "0.1.0".to_string(),
+                link_speed_label: None,
+                link_speed_bps: None,
+                pin_enabled: false,
             },
             None,
             now,
         );
-        // 2. Second beacon from same hostname arrives over APIPA 169.254.x.x with new instance_id
         upsert_discovered_peer(
             &mut peers,
             "LOCAL-PC",
@@ -1054,11 +1254,13 @@ mod tests {
                 is_apipa: true,
                 auto_accept: false,
                 version: "0.1.0".to_string(),
+                link_speed_label: Some("1 Gbps".to_string()),
+                link_speed_bps: Some(1_000_000_000),
+                pin_enabled: false,
             },
             None,
             now + 100,
         );
-        // 3. Third beacon from same hostname arrives again over Wi-Fi; must NOT overwrite APIPA
         upsert_discovered_peer(
             &mut peers,
             "LOCAL-PC",
@@ -1072,6 +1274,9 @@ mod tests {
                 is_apipa: false,
                 auto_accept: false,
                 version: "0.1.0".to_string(),
+                link_speed_label: None,
+                link_speed_bps: None,
+                pin_enabled: false,
             },
             None,
             now + 200,
@@ -1099,11 +1304,36 @@ mod tests {
                 is_apipa: true,
                 auto_accept: false,
                 version: "0.1.0".to_string(),
+                link_speed_label: None,
+                link_speed_bps: None,
+                pin_enabled: false,
             },
             None,
             1_000_000,
         );
         assert!(peers.is_empty());
+    }
+
+    #[test]
+    fn resolves_short_codes_and_ipv4() {
+        assert_eq!(
+            resolve_peer_address_input("#55.7", Some("192.168.18.146")).unwrap(),
+            Ipv4Addr::new(169, 254, 55, 7)
+        );
+        assert_eq!(
+            resolve_peer_address_input("#146", Some("192.168.18.10")).unwrap(),
+            Ipv4Addr::new(192, 168, 18, 146)
+        );
+        assert_eq!(
+            resolve_peer_address_input("#8", Some("169.254.55.7")).unwrap(),
+            Ipv4Addr::new(169, 254, 55, 8)
+        );
+        assert_eq!(
+            resolve_peer_address_input("10.0.0.42", None).unwrap(),
+            Ipv4Addr::new(10, 0, 0, 42)
+        );
+        assert_eq!(compute_short_code("169.254.55.7").as_deref(), Some("#55.7"));
+        assert_eq!(compute_short_code("192.168.18.146").as_deref(), Some("#146"));
     }
 
     #[test]
@@ -1119,7 +1349,6 @@ mod tests {
         let marker_path = tmp.path().join("autofix.json");
         let calls = Arc::new(AtomicUsize::new(0));
 
-        // 1. If firewall is already present, auto-fix does not run at all
         let state_ok = AppState::new(tmp.path().to_path_buf());
         state_ok.network_status.write().await.firewall_rules_present = Some(true);
         let c0 = Arc::clone(&calls);
@@ -1134,7 +1363,6 @@ mod tests {
         assert!(!ran0);
         assert_eq!(calls.load(Ordering::SeqCst), 0);
 
-        // 2. When firewall is missing, it runs at most once per process lifetime even if called twice
         let state_a = AppState::new(tmp.path().to_path_buf());
         state_a.network_status.write().await.firewall_rules_present = Some(false);
         for _ in 0..2 {
@@ -1150,7 +1378,6 @@ mod tests {
         }
         assert_eq!(calls.load(Ordering::SeqCst), 1);
 
-        // 3. Second session fails once more -> consecutive_failures reaches 2
         let state_b = AppState::new(tmp.path().to_path_buf());
         state_b.network_status.write().await.firewall_rules_present = Some(false);
         let c_b = Arc::clone(&calls);
@@ -1164,7 +1391,6 @@ mod tests {
         .await;
         assert_eq!(calls.load(Ordering::SeqCst), 2);
 
-        // 4. Third session within 10 minutes hits circuit breaker -> 0 calls
         let state_c = AppState::new(tmp.path().to_path_buf());
         state_c.network_status.write().await.firewall_rules_present = Some(false);
         let c_c = Arc::clone(&calls);
